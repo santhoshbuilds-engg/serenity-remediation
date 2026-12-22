@@ -4,6 +4,7 @@ import json
 import os
 import re
 import ssl
+import sys
 import time
 from collections import Counter
 from urllib.parse import urlsplit
@@ -111,7 +112,7 @@ def cycle(db, plan, api, post=submit):
                          batch=plan["batch"], service=feature, jenkins=True)
             _, output = automate(db, run, feature, directory=os.getenv("TRIAGE_REPORTS", "reports"),
                                  runtime=False)
-            print("Investigation", output)
+            print("Investigation", output, file=sys.stderr)
         except MissingResource:
             attempt["artifact_missing"] = True
         try:

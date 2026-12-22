@@ -34,7 +34,7 @@ Pass the actual numbered build from the completed run. The importer validates th
 
 ## Privacy and scope
 
-Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. Only the explicitly launched regression runner submits Jenkins builds. The MCP interface remains read-only.
+Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. Only the explicitly launched regression runner submits Jenkins builds. The default server.py MCP interface remains read-only. The separate control.py server can launch the runner.
 
 ### Linked HTML evidence
 
@@ -164,3 +164,30 @@ The runner refreshes matching agent capacity as slots open, checks queue ownersh
 The gate uses passed / (passed + failed), excluding skips. Below the threshold, each feature gets one priority retry. An UNSTABLE build meeting the threshold can pass. FAILURE cannot pass. Missing artifacts (HTTP 404) are flagged and zero or missing JUnit results cannot pass. The console JSON lists attempts in feature order. Exit codes are 0 for all passed, 1 for terminal problems and 2 for polling timeout. Default poll and timeout are 30 and 5400 seconds per invocation. Requests can extend the polling budget.
 
 Resume by repeating the same command with the same database and settings. Saved queue and build IDs prevent ordinary restarts from submitting duplicates. Timeouts leave remote builds running. If submission was interrupted before a queue ID was saved, automatic replay stops. Inspect the Jenkins queue and builds manually before starting a new batch for outstanding work. Expired queue records, mismatched identities and transport errors stop the controller for review. Do not delete state to force a retry.
+
+### Control a Jenkins suite from a local MCP client
+
+Keep server.py for read-only investigations. Register control.py as a separate stdio server only in a trusted client. Point the command at your virtual environment's Python and pass the absolute path to control.py as its argument. Configure the Jenkins runner environment above and use absolute paths for TRIAGE_DB and TRIAGE_REPORTS. Set TRIAGE_SUITE to a trusted local JSON file, for example
+
+```json
+{
+  "features": ["cart", "orders", "billing"],
+  "environment": "UAT",
+  "prefix": "agent-",
+  "parallel": 3,
+  "threads": 5,
+  "tags": "regression"
+}
+```
+
+Use sanitized feature labels where possible. regression_suite exposes configured feature names and environment to the client. Keep credentials in the server environment. The client translates natural language to tools. It cannot override the configured job, feature list, target environment, tags or agent prefix. Start and resume calls can submit real jobs. Keep tool confirmations enabled for these calls.
+
+Example request
+
+> Inspect regression_suite. If it matches UAT, start the configured suite as uat-42 with three parallel jobs and a 90 percent threshold. Monitor progress and summarize retries, unresolved failures and missing reports.
+
+* start_regression takes a unique batch, optional parallel limit up to the configured maximum and a threshold (default 90). It returns before Jenkins confirms submission.
+* regression_status reads counts and gate state. The monitor_regression prompt guides client polling. Use regression_report for ordered attempts, available findings, historical advice and the local HTML filename. Reports may be partial while jobs run. Feature indices start at 1 in suite order.
+* resume_regression takes the same batch and options. Keep the suite file unchanged. A saved queue ID allows polling to continue. An uncertain submission requires Jenkins review.
+
+Keep one server process alive per database and suite. A worker runs for up to 90 minutes per invocation, polling every 30 seconds. Closing the client can terminate local monitoring while Jenkins continues. Reconnect and resume interrupted work. A controller_error indicates a stopped worker. Check configuration, connectivity and Jenkins state before resuming. No Kubernetes access is required.
