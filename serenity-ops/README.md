@@ -191,3 +191,15 @@ Example request
 * resume_regression takes the same batch and options. Keep the suite file unchanged. A saved queue ID allows polling to continue. An uncertain submission requires Jenkins review.
 
 Keep one server process alive per database and suite. A worker runs for up to 90 minutes per invocation, polling every 30 seconds. Closing the client can terminate local monitoring while Jenkins continues. Reconnect and resume interrupted work. A controller_error indicates a stopped worker. Check configuration, connectivity and Jenkins state before resuming. No Kubernetes access is required.
+
+### History-based scheduling and retry review
+
+The Jenkins runner and control server learn from new scheduler imports. Each job, environment, feature, tag filter and thread count has separate history. Use a fresh batch ID for each execution. Older imports without scheduler measurements do not contribute. No Kubernetes data is used.
+
+The runner snapshots up to ten previous first attempts with usable JUnit rates at batch start. Retries retain priority. Pending work sorts by the fraction below the current gate, then median Jenkins build duration, longest first. Equal priorities preserve suite order. Missing history scores zero. The original feature indices remain stable. See history in regression_report and Scheduling evidence in HTML.
+
+For each current failure with a unique story_class and test_name, the runner checks the last ten prior batches for a failure followed by an explicit passing retry. Two or more such batches flag a possible flaky test. Shared environment changes or fixes can produce this pattern. Inspect the evidence before changing the test. Failure-only exports cannot demonstrate recovery.
+
+Retries remain enabled by default. To suppress a reviewed repeat, obtain the exact signature from list_failures. Pass --skip-signature followed by the 64-character lowercase hex signature to regression.py, repeating the option for each approved signature. For control.py set skip_signatures to a list in the trusted local suite file. Keep this list unchanged on resume.
+
+A retry is skipped only when the report failure count matches JUnit, every failure has a unique case identity and an approved signature, and each signature failed on both attempts in each of the three most recent prior batches. Any observed fail-to-pass transition in the ten-batch window prevents suppression. A skipped retry leaves the gate failed and records the reason in HTML and MCP. A batch without a retry breaks the three-pair streak. Avoid broad approvals and periodically review the list.

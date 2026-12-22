@@ -41,6 +41,7 @@ def report(db, run, *, runtime=True):
     batch = db.execute("SELECT batch FROM run_context WHERE run=?", (run,)).fetchone()[0]
     services = {}
     runs = []
+    tracked = db.execute("SELECT 1 FROM sqlite_master WHERE name='performance'").fetchone()
     for item in db.execute("""SELECT c.run,c.service,b.number FROM run_context c
             LEFT JOIN builds b USING(run) WHERE c.batch=? ORDER BY c.run""", (batch,)):
         rid = item["run"]
@@ -48,6 +49,10 @@ def report(db, run, *, runtime=True):
         ids = [r[0] for r in db.execute("SELECT id FROM failures WHERE run=? ORDER BY id", (rid,))]
         entry = dict(run=rid, service=label, build=item["number"], findings=len(ids),
                      coverage="no_findings", cases=[])
+        if tracked:
+            saved = db.execute("SELECT decision FROM performance WHERE run=?", (rid,)).fetchone()
+            if saved:
+                entry["scheduling"] = json.loads(saved[0])
         runs.append(entry)
         if not ids:
             continue
@@ -95,6 +100,13 @@ small{color:#486475}h2{font-size:19px}</style><h1>Regression investigation</h1>"
                      f"{item['findings']} findings")
         if data.get("runtime_enabled", True):
             parts.append(f" · Runtime evidence: {item['coverage']}")
+        if "scheduling" in item:
+            decision = item["scheduling"]
+            if decision["retry_skipped"]:
+                parts.append("<p>Retry skipped. " + escape(decision["retry_skipped"]) + "</p>")
+            if decision["possible_flakes"]:
+                parts.append("<p>Possible flaky tests. Review prior retry outcomes.</p>")
+            parts.append("<details><summary>Scheduling evidence</summary>" + block(decision) + "</details>")
         if "runtime" in item:
             parts.extend("<p>" + escape(check) + "</p>" for check in item["checks"])
             parts.append("<details><summary>Runtime snapshot</summary>" + block(item["runtime"]) + "</details>")

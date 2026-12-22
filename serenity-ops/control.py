@@ -14,6 +14,7 @@ from mcp.server.fastmcp import FastMCP
 from correlation import tag
 from jenkins_import import connection, path
 from orchestration import report
+from optimization import policy
 from regression import cycle
 from triage import connect
 
@@ -82,7 +83,7 @@ def regression_suite() -> dict:
     """Inspect the configured environment, feature scope and concurrency before submitting."""
     cfg = settings()
     return dict(environment=cfg["environment"], features=cfg["features"],
-                max_parallel=cfg["parallel"], threads=cfg["threads"], retries=1)
+                max_parallel=cfg["parallel"], threads=cfg["threads"], retries=1, reviewed_signatures=len(policy(cfg.get("skip_signatures", []))))
 
 
 def launch(batch, parallel, threshold, resume):
@@ -98,6 +99,9 @@ def launch(batch, parallel, threshold, resume):
             raise ValueError("Invalid parallelism or threshold")
         plan = {k: cfg[k] for k in ("features", "environment", "prefix", "threads", "tags")}
         plan.update(batch=batch, parallel=parallel, threshold=float(threshold))
+        reviewed = policy(cfg.get("skip_signatures", []))
+        if reviewed:
+            plan["skip_signatures"] = reviewed
         api = connection()
         artifact = os.environ["REPORT_ARTIFACT"]
         path(artifact)
@@ -158,7 +162,7 @@ def snapshot(batch, details=False):
         result = dict(batch=batch, status=status, counts=dict(counts),
                       gate_passed=counts["passed"] == len(state) if finished else None)
         if details:
-            result["features"] = [dict(index=i, status=e["status"], attempts=[
+            result["features"] = [dict(index=i, status=e["status"], history=e.get("history"), attempts=[
                 {k:v for k,v in a.items() if k != "node"} for a in e["attempts"]])
                 for i,e in enumerate(state, 1)]
             row = db.execute("SELECT run FROM run_context WHERE batch=? LIMIT 1", (key,)).fetchone()

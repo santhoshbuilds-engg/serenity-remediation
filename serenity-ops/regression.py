@@ -14,6 +14,7 @@ import httpx
 from correlation import tag
 from jenkins_import import MissingResource, connection, path, positive
 from orchestration import automate
+from optimization import assess, baseline, initialize, policy, priority, remember, scope
 from triage import connect, ingest
 
 
@@ -61,6 +62,10 @@ def cycle(db, plan, api, post=submit):
     if row and row["plan"] != fingerprint:
         raise ValueError("Batch already belongs to another plan")
     state = json.loads(row["state"]) if row else [dict(status="pending", attempts=[]) for _ in features]
+    initialize(db)
+    if not row:
+        for feature, entry in zip(features, state):
+            entry["history"] = baseline(db, scope(base+job, plan, feature), batch, plan["threshold"])
     previous = row["state"] if row else None
 
     def save():
@@ -96,7 +101,7 @@ def cycle(db, plan, api, post=submit):
             attempt["build"] = positive(item["executable"]["number"])
             save()
         root = f"{job}/{attempt['build']}"
-        info = json.loads(fetch(root+"/api/json?tree=number,queueId,building,result"))
+        info = json.loads(fetch(root+"/api/json?tree=number,queueId,building,result,duration"))
         if positive(info["queueId"]) != queue or positive(info["number"]) != attempt["build"]:
             raise ValueError("Build identity mismatch")
         if info["building"] is not False or not info["result"]:
@@ -110,16 +115,17 @@ def cycle(db, plan, api, post=submit):
             raw = fetch(root+"/artifact/"+"/".join(path(artifact)))
             run = ingest(db, raw, "."+artifact.split(".")[-1].lower(), base+root,
                          batch=plan["batch"], service=feature, jenkins=True)
-            _, output = automate(db, run, feature, directory=os.getenv("TRIAGE_REPORTS", "reports"),
-                                 runtime=False)
-            print("Investigation", output, file=sys.stderr)
         except MissingResource:
             attempt["artifact_missing"] = True
         try:
-            rate = pass_rate(json.loads(fetch(root+"/testReport/api/json?tree=passCount,failCount")))
+            junit = json.loads(fetch(root+"/testReport/api/json?tree=passCount,failCount"))
+            rate = pass_rate(junit)
         except MissingResource:
             rate = None
-        attempt.update(run=run, rate=rate, result=info["result"])
+        duration = info.get("duration")
+        if type(duration) is not int or duration <= 0:
+            duration = None
+        attempt.update(run=run, rate=rate, result=info["result"], duration_ms=duration)
         if rate is None:
             entry["status"] = "no_tests"
         elif rate < plan["threshold"]:
@@ -128,10 +134,25 @@ def cycle(db, plan, api, post=submit):
             entry["status"] = "missing_report"
         else:
             entry["status"] = "passed" if info["result"] != "FAILURE" else "build_failed"
+        if run is not None:
+            key = scope(base+job, plan, feature)
+            skip, flaky = assess(db, key, batch, run, junit["failCount"] if rate is not None else None,
+                                 plan.get("skip_signatures", []))
+            if skip and entry["status"] == "retry":
+                entry["status"] = "failed"
+                attempt["retry_skipped"] = "reviewed signatures repeated on three prior retries"
+            attempt["possible_flakes"] = flaky
+            decision = dict(history=entry.get("history"), status=entry["status"],
+                            possible_flakes=flaky, retry_skipped=attempt.get("retry_skipped"))
+            remember(db, key, batch, len(entry["attempts"]), run, duration, rate, decision)
+            _, output = automate(db, run, feature, directory=os.getenv("TRIAGE_REPORTS", "reports"),
+                                 runtime=False)
+            print("Investigation", output, file=sys.stderr)
         save()
 
     active = [e["attempts"][-1] for e in state if e["status"] == "active"]
     waiting = [i for status in ("retry", "pending") for i,e in enumerate(state) if e["status"] == status]
+    waiting.sort(key=lambda i: priority(state[i]))
     slots = plan["parallel"] - len(active)
     if waiting and slots > 0:
         free = capacity(fetch, plan["prefix"], Counter(a["node"] for a in active if "build" not in a))
@@ -163,7 +184,11 @@ def main():
     parser.add_argument("--tags", default="")
     parser.add_argument("--timeout", type=int, default=5400)
     parser.add_argument("--poll", type=int, default=30)
+    parser.add_argument("--skip-signature", action="append", default=[])
     args = vars(parser.parse_args())
+    reviewed = policy(args.pop("skip_signature"))
+    if reviewed:
+        args["skip_signatures"] = reviewed
     timeout, poll = positive(args.pop("timeout")), positive(args.pop("poll"))
     labels = [*args["features"], args["batch"], args["environment"], args["prefix"]]
     if (any(not v.strip() or v != v.strip() for v in labels)
