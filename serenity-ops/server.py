@@ -8,6 +8,7 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 from correlation import correlate
 from recommendations import recommend
+from retrieval import retrieve
 from triage import failures, history
 
 mcp = FastMCP("Serenity Ops")
@@ -69,6 +70,26 @@ def recommend_fix(failure: int) -> dict:
     """Review prior operator outcomes for a matching failure. Check the candidate manually."""
     with reader() as db:
         return recommend(db, failure)
+
+
+@mcp.tool()
+def search_similar_fixes(failure: int, limit: int = 5) -> dict:
+    """Rank earlier outcomes across services by diagnostic concepts. Scores measure similarity only."""
+    with reader() as db:
+        return retrieve(db, failure, limit)
+
+
+@mcp.prompt()
+def explain_remediation(failure: int) -> str:
+    """Ask the connected model for a grounded investigation plan."""
+    context = search_similar_fixes(failure)
+    return (
+        f"Investigate failure {failure} using only the following retrieved evidence. "
+        "Cite the failure IDs and outcome sources. Distinguish other services and "
+        "operator reports from Jenkins observations. A passing rerun does not prove causation. "
+        "Give a manual validation step. If candidate is null, withhold a fix and explain why. "
+        "Never execute changes. Similarity is not a probability.\n" + json.dumps(context)
+    )
 
 
 if __name__ == "__main__":

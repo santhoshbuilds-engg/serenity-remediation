@@ -100,3 +100,13 @@ Replace 12 with the original failure ID from list_failures. After applying the a
 The verifier requires a later build on the same Jenkins job with the same batch and service. A unique explicit pass records resolved. A matching failure signature records failed. Missing, duplicate, skipped or changed failures leave the action pending. Final outcomes are immutable. Aborted builds are rejected. The database retains hashed case and job identities, build numbers and a link to the verification run. A passing rerun does not establish why the test recovered.
 
 Use the updated Jenkins importer for both builds. Earlier imports lack verification metadata. Reimporting them creates new run IDs. Record pending actions against the new failure IDs. For subsequent batches, recommend_fix reports operator, jenkins or mixed outcome sources.
+
+### Find similar fixes across services
+
+Restart the MCP server and call search_similar_fixes(failure=37, limit=5) for a scoped failure. Use explain_remediation in a prompt-capable client to ask its model to explain the retrieved cases and cite failure IDs. The server does retrieval locally. Generation requires the client model, which receives derived evidence. No external embedding service or new dependency is required.
+
+The search uses sparse concept vectors for identity rejection, fixture relationships, HTML access denial and JSON path mismatches. The existing diagnostic rules normalize recognized wording. Unrecognized paraphrases may yield no match. Test names and service names are excluded from the vector. Keep one database per project and environment.
+
+Cosine similarity uses weights of 3 each for hypothesis and signal, 2 for HTTP status and 1 each for method and expected status. The 0.74 cutoff is a heuristic. The score measures diagnostic overlap only. Equal scores favor the same service, then Jenkins evidence, then newer imports. Use recommend_fix for strict matching.
+
+Only finalized outcomes for the mapped action from earlier imports in other batches qualify. Each batch contributes at most one example per outcome. A failed attempt blocks suggestions even outside the display limit (1–20), with a slot reserved for negative evidence. A candidate is a lead to validate manually. Import order matters and operator outcomes have no historical timestamps.
