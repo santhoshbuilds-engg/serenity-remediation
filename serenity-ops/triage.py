@@ -11,6 +11,7 @@ from pathlib import Path
 from correlation import add_options, tag
 from details import overview
 from diagnosis import diagnose
+from verification import SCHEMA, index_case
 
 LIMIT = 16_000_000
 csv.field_size_limit(LIMIT)
@@ -108,7 +109,7 @@ def read_report(raw, suffix):
 def connect(path=".triage.db"):
     db = sqlite3.connect(path, timeout=15)
     db.row_factory = sqlite3.Row
-    db.executescript("""
+    db.executescript(SCHEMA + """
     CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, digest TEXT UNIQUE, rows_seen INTEGER);
     CREATE TABLE IF NOT EXISTS failures(id INTEGER PRIMARY KEY, run INTEGER, signature TEXT,
         result TEXT, method TEXT, expected INTEGER, actual INTEGER, category TEXT);
@@ -123,11 +124,15 @@ def connect(path=".triage.db"):
     return db
 
 
-def ingest(db, raw, suffix, scope, *, batch=None, service=None):
+def ingest(db, raw, suffix, scope, *, batch=None, service=None, jenkins=False):
+    if jenkins:
+        job, number = scope.rsplit("/", 1)
     if batch is not None or service is not None:
         if not (batch and service and batch.strip() and service.strip()):
             raise ValueError("Provide both batch and service")
         scope = json.dumps([scope, tag(batch), tag(service)])
+    if jenkins:
+        scope = "jenkins-v1:" + scope
     digest = hashlib.sha256(scope.encode()+b"\0"+raw).hexdigest()
     with db:
         cursor = db.execute("INSERT OR IGNORE INTO runs VALUES(NULL,?,0)", (digest,))
@@ -136,6 +141,8 @@ def ingest(db, raw, suffix, scope, *, batch=None, service=None):
         run = cursor.lastrowid
         if batch:
             db.execute("INSERT INTO run_context VALUES(?,?,?)", (run, tag(batch), tag(service)))
+        if jenkins:
+            db.execute("INSERT INTO builds VALUES(?,?,?)", (run, tag(job), int(number)))
         count = 0
         for count, row in enumerate(read_report(raw, suffix), 1):
             if count > 50000:
@@ -150,6 +157,8 @@ def ingest(db, raw, suffix, scope, *, batch=None, service=None):
                 detail["diagnosis"] = diagnose(row, item, detail, conflict)
                 db.execute("INSERT INTO diagnostics VALUES(?,?)",
                            (inserted.lastrowid, json.dumps(detail)))
+            if jenkins:
+                index_case(db, run, row, inserted.lastrowid if item else None)
         db.execute("UPDATE runs SET rows_seen=? WHERE id=?", (count, run))
     return run
 

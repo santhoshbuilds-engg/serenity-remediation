@@ -9,6 +9,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from correlation import add_options
+from verification import verify
 from triage import LIMIT, connect, ingest
 
 
@@ -23,6 +24,11 @@ def positive(value):
     if type(value) is not int or value < 1:
         raise ValueError("Expected a positive integer identifier")
     return value
+
+
+def check_result(info):
+    if info["result"] not in {"SUCCESS", "UNSTABLE", "FAILURE"}:
+        raise ValueError("Unusable build result")
 
 
 def wait_for_build(fetch, job, queue_id, timeout):
@@ -43,6 +49,7 @@ def wait_for_build(fetch, job, queue_id, timeout):
             if positive(info.get("number")) != build or positive(info.get("queueId")) != queue_id:
                 raise ValueError("Build does not belong to requested queue item")
             if info.get("building") is False and info.get("result"):
+                check_result(info)
                 return build
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -83,6 +90,7 @@ def collect(build=None, get=httpx.stream, *, queue_id=None, timeout=300):
         info = json.loads(fetch(f"{job}/{positive(build)}/api/json?tree=number,building,result"))
         if positive(info.get("number")) != build or info.get("building") is not False or not info.get("result"):
             raise ValueError("Expected completed build")
+        check_result(info)
     root = f"{job}/{build}"
     return fetch(root+"/artifact/"+"/".join(path(artifact))), base+root, artifact
 
@@ -92,10 +100,17 @@ if __name__ == "__main__":
     parser.add_argument("build", type=int, nargs="?")
     parser.add_argument("--queue-id", type=int)
     parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--verify", type=int, action="append", default=[])
     add_options(parser)
     args = parser.parse_args()
     if (args.build is None) == (args.queue_id is None):
         parser.error("Supply a build number or --queue-id")
+    if args.verify and not (args.batch and args.service):
+        parser.error("Verification requires --batch and --service")
     data, scope, name = collect(args.build, queue_id=args.queue_id, timeout=args.timeout)
-    print("Imported run", ingest(connect(), data, "."+name.split(".")[-1].lower(), scope,
-                                 batch=args.batch, service=args.service))
+    db = connect()
+    run = ingest(db, data, "."+name.split(".")[-1].lower(), scope,
+                 batch=args.batch, service=args.service, jenkins=True)
+    print("Imported run", run)
+    for failure in args.verify:
+        print("Failure", failure, verify(db, failure, run))

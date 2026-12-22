@@ -34,7 +34,7 @@ Pass the actual numbered build from the completed run. The importer validates th
 
 ## Privacy and scope
 
-Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. No remote writes, job scheduling, Kubernetes operations, automated patching or CI verification of human notes are implemented.
+Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. No remote writes, job scheduling, Kubernetes operations, or automated patching are implemented.
 
 ### Linked HTML evidence
 
@@ -85,4 +85,18 @@ Use --outcome failed if it persisted. Omitting the outcome leaves a new action p
 
 Call recommend_fix(failure=37) with the new failure ID. It compares earlier imports from other batches of the same service by exact signature and supported diagnostic evidence. Import in execution order. Identity, fixture, access and contract signals each have one eligible action. A resolved batch permits a candidate. Any matching failed attempt blocks it. Counts use distinct batches per outcome, so mixed batches appear in both counts. Examples reference local failure IDs.
 
-These are operator observations. Verify the suggested check before taking action. No automatic CI validation or remediation runs. The older search_prior_fixes tool is a broader signature lookup without the service and outcome filters.
+Check the outcome source and verify the suggested check before taking action. The older search_prior_fixes tool is a broader signature lookup without the service and outcome filters.
+
+### Verify a pending action on a Jenkins rerun
+
+Configure the Jenkins collector above with a full results artifact. The failure-only spreadsheet and HTML overview cannot establish a pass. Use CSV, XLSX or JSON with story_class, test_name and result for each test, including successes. Each class and test pair must uniquely identify one case. Use unique names for parameterized cases.
+
+    python jenkins_import.py 42 --batch demo-qa-1 --service cart
+    python record.py 12 renewed-test-identity
+    python jenkins_import.py --queue-id 101 --timeout 1800 --batch demo-qa-1 --service cart --verify 12
+
+Replace 12 with the original failure ID from list_failures. After applying the action, submit the rerun separately and supply its queue ID or completed build number. Repeat --verify for additional pending actions. The caller selects the intended post-action rerun. The collector cannot establish when the change was applied.
+
+The verifier requires a later build on the same Jenkins job with the same batch and service. A unique explicit pass records resolved. A matching failure signature records failed. Missing, duplicate, skipped or changed failures leave the action pending. Final outcomes are immutable. Aborted builds are rejected. The database retains hashed case and job identities, build numbers and a link to the verification run. A passing rerun does not establish why the test recovered.
+
+Use the updated Jenkins importer for both builds. Earlier imports lack verification metadata. Reimporting them creates new run IDs. Record pending actions against the new failure IDs. For subsequent batches, recommend_fix reports operator, jenkins or mixed outcome sources.
