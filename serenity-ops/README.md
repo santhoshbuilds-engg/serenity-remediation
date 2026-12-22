@@ -34,7 +34,7 @@ Pass the actual numbered build from the completed run. The importer validates th
 
 ## Privacy and scope
 
-Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. No remote writes, job scheduling, Kubernetes operations, or automated patching are implemented.
+Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. Only the explicitly launched regression runner submits Jenkins builds. The MCP interface remains read-only.
 
 ### Linked HTML evidence
 
@@ -150,3 +150,17 @@ Use the same database and output directory for all services in a project and env
 Each import refreshes one self-contained HTML file named after the hashed batch. The console prints its path. The report covers all imports received so far, including retries, shared patterns, per-run coverage, diagnostic checks and up to three historical examples per failure. Expand a finding to inspect the evidence. The report is deterministic apart from collection data and timestamps. No LLM or automatic fixes are invoked.
 
 Only the newly imported run is eligible for cluster reads. Runs without findings skip collection. Existing snapshots are reused. Use runtime_evidence.py to refresh a stale snapshot and repeat the import to regenerate the report. Missing configuration, a mismatched target or a collection failure leaves a report with missing evidence. Check the console status and correct the target or access issue before retrying. Partial coverage indicates missing samples or unmatched pods. Keep reports private.
+
+### Jenkins-only regression runner
+
+Run regression.py on a trusted controller with the Jenkins settings above. This command submits real builds. Give the runner account build permission on the chosen job and read access to agents, queues, builds, reports and artifacts. Keep the existing read-only credentials for standalone collection. Use one controller per batch and a unique batch ID per execution.
+
+    python regression.py --batch demo-qa-42 --environment QA --prefix agent- --features cart orders billing --parallel 3 --threads 5 --threshold 90 --tags smoke
+
+Use one parameterized Jenkins job that honors feature, testEnv, jenkinsNode, Parallel_Threads and tags. Each feature is treated as a service. The job must publish JUnit results and archive REPORT_ARTIFACT. Enable concurrent builds in Jenkins for parallel execution. Capacity is a point-in-time estimate. Jenkins controls actual placement. Queued builds count toward the parallel limit.
+
+The runner refreshes matching agent capacity as slots open, checks queue ownership and polls active builds. It imports each available artifact into TRIAGE_DB, retrieves historical fixes and refreshes the HTML batch report under TRIAGE_REPORTS. It skips cluster collection and existing cluster snapshots even when TRIAGE_TARGETS is set. Neither kubectl nor cluster credentials are required.
+
+The gate uses passed / (passed + failed), excluding skips. Below the threshold, each feature gets one priority retry. An UNSTABLE build meeting the threshold can pass. FAILURE cannot pass. Missing artifacts (HTTP 404) are flagged and zero or missing JUnit results cannot pass. The console JSON lists attempts in feature order. Exit codes are 0 for all passed, 1 for terminal problems and 2 for polling timeout. Default poll and timeout are 30 and 5400 seconds per invocation. Requests can extend the polling budget.
+
+Resume by repeating the same command with the same database and settings. Saved queue and build IDs prevent ordinary restarts from submitting duplicates. Timeouts leave remote builds running. If submission was interrupted before a queue ID was saved, automatic replay stops. Inspect the Jenkins queue and builds manually before starting a new batch for outstanding work. Expired queue records, mismatched identities and transport errors stop the controller for review. Do not delete state to force a retry.

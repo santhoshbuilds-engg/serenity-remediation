@@ -34,7 +34,7 @@ def collect_once(db, run, service, config):
         return "collection_failed"
 
 
-def report(db, run):
+def report(db, run, *, runtime=True):
     summary = correlate(db, run)
     if summary["status"] == "missing_context":
         raise ValueError("Scoped run required")
@@ -51,7 +51,7 @@ def report(db, run):
         runs.append(entry)
         if not ids:
             continue
-        first = investigate(db, ids[0])
+        first = investigate(db, ids[0]) if runtime else {}
         snapshot = first.get("runtime")
         if snapshot:
             entry["runtime"] = snapshot
@@ -65,7 +65,7 @@ def report(db, run):
             diagnosis = json.loads(detail[0]).get("diagnosis") if detail else None
             entry["cases"].append(dict(failure=fid, diagnosis=diagnosis,
                                        history=retrieve(db, fid, limit=3)))
-    return dict(generated=datetime.now(timezone.utc).isoformat(), summary=summary, runs=runs)
+    return dict(runtime_enabled=runtime, generated=datetime.now(timezone.utc).isoformat(), summary=summary, runs=runs)
 
 
 def render(data):
@@ -80,7 +80,9 @@ small{color:#486475}h2{font-size:19px}</style><h1>Regression investigation</h1>"
              f"<small>{escape(data['generated'])}</small>",
              f"<h2>{s['services']} services · {s['findings']} findings · {len(s['groups'])} shared patterns</h2>",
              "<p>Includes retries and all imports received so far. Shared symptoms and prior fixes are leads. "
-             "Pod state reflects capture time. Sampled log signals cover the build window.</p>"]
+             "</p>"]
+    if data.get("runtime_enabled", True):
+        parts.append("<p>Pod state reflects capture time. Sampled log signals cover the build window.</p>")
 
     def block(value):
         return "<pre>" + escape(json.dumps(value, indent=2)) + "</pre>"
@@ -90,7 +92,9 @@ small{color:#486475}h2{font-size:19px}</style><h1>Regression investigation</h1>"
                      + block(group) + "</details>")
     for item in data["runs"]:
         parts.append(f"<section><h2>{item['service']} · Run {item['run']} · Build {item['build'] or '—'}</h2>"
-                     f"{item['findings']} findings · Runtime evidence: {item['coverage']}")
+                     f"{item['findings']} findings")
+        if data.get("runtime_enabled", True):
+            parts.append(f" · Runtime evidence: {item['coverage']}")
         if "runtime" in item:
             parts.extend("<p>" + escape(check) + "</p>" for check in item["checks"])
             parts.append("<details><summary>Runtime snapshot</summary>" + block(item["runtime"]) + "</details>")
@@ -104,18 +108,18 @@ small{color:#486475}h2{font-size:19px}</style><h1>Regression investigation</h1>"
     return "".join(parts)
 
 
-def automate(db, run, service, config=None, directory="reports"):
+def automate(db, run, service, config=None, directory="reports", *, runtime=True):
     row = db.execute("SELECT service,batch FROM run_context WHERE run=?", (run,)).fetchone()
     if not row or row["service"] != tag(service):
         raise ValueError("Service does not match the imported run")
-    status = collect_once(db, run, service, config)
+    status = collect_once(db, run, service, config) if runtime else "disabled"
     folder = Path(directory)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     destination = folder / (row["batch"] + ".html")
     # Serialize publication for imports sharing this SQLite database.
     with db:
         db.execute("BEGIN IMMEDIATE")
-        content = render(report(db, run))
+        content = render(report(db, run, runtime=runtime))
         with tempfile.NamedTemporaryFile(dir=folder, delete=False, mode="w", encoding="utf8") as f:
             try:
                 f.write(content)

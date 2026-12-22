@@ -59,6 +59,10 @@ def wait_for_build(fetch, job, queue_id, timeout):
             raise TimeoutError("Jenkins polling expired")
 
 
+class MissingResource(RuntimeError):
+    pass
+
+
 def connection(get=httpx.stream):
     base = os.environ["JENKINS_URL"].rstrip("/")
     uri = urlsplit(base)
@@ -72,6 +76,8 @@ def connection(get=httpx.stream):
     def fetch(relative):
         with get("GET", base+relative, auth=auth, timeout=30,
                  verify=context, follow_redirects=False) as response:
+            if response.status_code == 404:
+                raise MissingResource("Jenkins resource unavailable")
             if response.status_code != 200:
                 raise RuntimeError(f"Jenkins request failed ({response.status_code})")
             data = bytearray()
