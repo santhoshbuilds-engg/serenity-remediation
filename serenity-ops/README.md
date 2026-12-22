@@ -72,3 +72,17 @@ Both Jenkins import modes also accept --service and --batch together. Reimport o
 Call the read-only MCP tool correlate_failures with either run ID. A group requires at least two distinct service labels with matching supported hypotheses, actual HTTP status and non-status evidence. Check the returned example failure IDs with get_failure_context. Groups suggest shared symptoms. Verify timing and dependencies separately.
 
 Retries with different scopes count as additional findings for the same service. Examples cover up to 50 services per group. Missing metadata returns missing_context. A single service returns need_more_services.
+
+### Review historical fixes
+
+Use one database per project and environment. Keep service labels stable across batches. Run the updated importer or record command once to initialize the outcomes table, then restart the MCP server. Existing notes stay pending.
+
+For example, after checking that failure 12 cleared on a targeted rerun following identity renewal, record the outcome locally.
+
+    python record.py 12 renewed-test-identity --outcome resolved
+
+Use --outcome failed if it persisted. Omitting the outcome leaves a new action pending. Repeat the same action to finalize it. Each failure accepts one action and one final outcome. Use --db to select a database matching TRIAGE_DB.
+
+Call recommend_fix(failure=37) with the new failure ID. It compares earlier imports from other batches of the same service by exact signature and supported diagnostic evidence. Import in execution order. Identity, fixture, access and contract signals each have one eligible action. A resolved batch permits a candidate. Any matching failed attempt blocks it. Counts use distinct batches per outcome, so mixed batches appear in both counts. Examples reference local failure IDs.
+
+These are operator observations. Verify the suggested check before taking action. No automatic CI validation or remediation runs. The older search_prior_fixes tool is a broader signature lookup without the service and outcome filters.

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 from correlation import correlate
+from recommendations import recommend
 from triage import failures, history
 
 mcp = FastMCP("Serenity Ops")
@@ -61,6 +62,13 @@ def correlate_failures(run: int) -> dict:
     """Compare all services in this run's regression batch for shared diagnostic signals."""
     with reader() as db:
         return correlate(db, run)
+
+
+@mcp.tool()
+def recommend_fix(failure: int) -> dict:
+    """Review prior operator outcomes for a matching failure. Check the candidate manually."""
+    with reader() as db:
+        return recommend(db, failure)
 
 
 if __name__ == "__main__":

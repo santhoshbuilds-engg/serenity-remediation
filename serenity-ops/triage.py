@@ -118,6 +118,7 @@ def connect(path=".triage.db"):
     CREATE TABLE IF NOT EXISTS diagnostics(failure INTEGER PRIMARY KEY, data TEXT);
     CREATE INDEX IF NOT EXISTS by_signature ON failures(signature,run);
     CREATE TABLE IF NOT EXISTS fixes(failure INTEGER PRIMARY KEY, note TEXT);
+    CREATE TABLE IF NOT EXISTS outcomes(failure INTEGER PRIMARY KEY, outcome TEXT NOT NULL);
     """)
     return db
 
