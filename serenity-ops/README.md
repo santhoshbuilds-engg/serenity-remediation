@@ -49,3 +49,13 @@ If the caller has a queue ID from a submitted job, run this instead of predictin
     python jenkins_import.py --queue-id 101 --timeout 1800
 
 The optional polling budget defaults to 300 seconds and covers queue and build waiting. Individual requests have their own network timeouts. The importer checks the returned item ID, reads executable.number and verifies both the build number and queueId on the configured job before fetching the report. A cancelled, expired or mismatched item fails without falling back to the latest build. A polling timeout leaves Jenkins untouched. For expired queue records, use an independently confirmed completed build number. Both modes share the same import key for identical artifacts from the same build.
+
+### Evidence-based triage
+
+New imports expose a diagnosis in list_failures and under diagnostics in get_failure_context. The existing category is a broad symptom used for history matching. Prefer the diagnosis for investigation. It contains a hypothesis, evidence codes, evidence_strength and next_check. These are deterministic hints, never confirmation of an owner or a defect.
+
+* A 401 with identity rejection points to test identity. A rejected relationship on 400 or 422 suggests fixture validation. HTML with 403 indicates denial without locating the responsible component.
+* A JSON path mismatch on 2xx suggests comparing the application response, test expectation and contract. Element lookup and connection exceptions provide weaker automation or connectivity leads.
+* Status alone, expected denials and conflicting status fields do not establish a cause. Strength labels describe rule support, not probabilities. Only selected signals are retained.
+
+Run the HTML demo with a new scope to see the rules. Previously cached imports retain their original diagnostics. A fresh database and original reports are needed for a clean historical replay.

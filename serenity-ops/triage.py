@@ -9,6 +9,7 @@ import sqlite3
 from pathlib import Path
 
 from details import overview
+from diagnosis import diagnose
 
 LIMIT = 16_000_000
 csv.field_size_limit(LIMIT)
@@ -94,6 +95,7 @@ def read_report(raw, suffix):
                 if step.get("result") in ("ERROR", "FAILURE", "FAILED"):
                     row["failing_step"] = step.get("description")
                     rest = step.get("restQuery") or {}
+                    row.setdefault("response_body", rest.get("responseBody"))
                     row.setdefault("api_method", rest.get("method"))
                     row.setdefault("api_status_code", rest.get("statusCode"))
                     break
@@ -131,17 +133,27 @@ def ingest(db, raw, suffix, scope):
             if item:
                 inserted = db.execute("""INSERT INTO failures VALUES(NULL,:run,:signature,:result,
                            :method,:expected,:actual,:category)""", dict(item, run=run))
-                if suffix == ".html" and row.get("diagnostics"):
-                    db.execute("INSERT INTO diagnostics VALUES(?,?)",
-                               (inserted.lastrowid, json.dumps(row["diagnostics"])))
+                detail = row.get("diagnostics", {}) if suffix == ".html" else {}
+                reported = code(row.get("api_status_code"))
+                conflict = reported is not None and reported != item["actual"]
+                detail["diagnosis"] = diagnose(row, item, detail, conflict)
+                db.execute("INSERT INTO diagnostics VALUES(?,?)",
+                           (inserted.lastrowid, json.dumps(detail)))
         db.execute("UPDATE runs SET rows_seen=? WHERE id=?", (count, run))
     return run
 
 
 def failures(db, run, offset=0):
-    rows = db.execute("SELECT * FROM failures WHERE run=? ORDER BY id LIMIT 100 OFFSET ?",
+    rows = db.execute("""SELECT f.*, d.data FROM failures f LEFT JOIN diagnostics d
+                       ON d.failure=f.id WHERE f.run=? ORDER BY f.id LIMIT 100 OFFSET ?""",
                       (run, max(0, offset)))
-    return [dict(r, next_check=GUIDE[r["category"]]) for r in rows]
+    page = []
+    for row in rows:
+        row = dict(row)
+        diagnosis = json.loads(row.pop("data") or "{}").get("diagnosis")
+        check = diagnosis["next_check"] if diagnosis else GUIDE[row["category"]]
+        page.append(dict(row, diagnosis=diagnosis, next_check=check))
+    return page
 
 
 def history(db, failure):

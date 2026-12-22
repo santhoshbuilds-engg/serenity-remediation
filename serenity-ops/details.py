@@ -4,6 +4,7 @@ import re
 from urllib.parse import unquote
 
 from lxml import html
+from diagnosis import response_signals
 
 CALL = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S+\s*(?:→|->)\s*HTTP\s+([1-5]\d\d)\b", re.I)
 
@@ -17,7 +18,7 @@ def signals(card, status):
     primary = CALL.match(text, called.end()) if called else None
     if any(int(value) != status for value in
            [m[2] for m in (pair, primary) if m] if status is not None):
-        return {}
+        return {"diagnostics": {"status_conflict": True}}
     trail = re.split(r"API Call Trail\s*:", text, flags=re.I)
     calls = CALL.findall(trail[1].split("Java Code Frame")[0]) if len(trail) > 1 else []
     steps = re.findall(r"(✅|❌|✔|✖|❎)\s*️?\s*Step\s*#(\d{1,5})\b", text, re.I)
@@ -31,6 +32,7 @@ def signals(card, status):
         if "actual api response" not in box.find("summary").text_content().lower():
             continue
         body = " ".join(box.xpath(".//pre//text()")).strip()
+        evidence["response_signals"] = sorted(response_signals(body))
         if re.match(r"<(?:!doctype html|html|head|body|h1)\b", body, re.I):
             evidence["response_format"] = "html"
         elif body.startswith(("{", "[")):
