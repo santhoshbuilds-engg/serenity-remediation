@@ -59,16 +59,13 @@ def wait_for_build(fetch, job, queue_id, timeout):
             raise TimeoutError("Jenkins polling expired")
 
 
-def collect(build=None, get=httpx.stream, *, queue_id=None, timeout=300):
-    if (build is None) == (queue_id is None):
-        raise ValueError("Supply exactly one build number or queue ID")
+def connection(get=httpx.stream):
     base = os.environ["JENKINS_URL"].rstrip("/")
     uri = urlsplit(base)
     if (uri.scheme != "https" or not uri.hostname or uri.username is not None
             or uri.query or uri.fragment):
         raise ValueError("Invalid endpoint")
     job = "/job/" + "/job/".join(path(os.environ["JENKINS_JOB"]))
-    artifact = os.environ["REPORT_ARTIFACT"]
     auth = os.environ["JENKINS_USER"], os.environ["JENKINS_TOKEN"]
     context = ssl.create_default_context(cafile=os.getenv("JENKINS_CA"))
 
@@ -84,6 +81,14 @@ def collect(build=None, get=httpx.stream, *, queue_id=None, timeout=300):
                     raise ValueError("Artifact too large")
             return bytes(data)
 
+    return base, job, fetch
+
+
+def collect(build=None, get=httpx.stream, *, queue_id=None, timeout=300):
+    if (build is None) == (queue_id is None):
+        raise ValueError("Supply exactly one build number or queue ID")
+    base, job, fetch = connection(get)
+    artifact = os.environ["REPORT_ARTIFACT"]
     if queue_id is not None:
         build = wait_for_build(fetch, job, positive(queue_id), timeout)
     else:

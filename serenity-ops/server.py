@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from correlation import correlate
 from recommendations import recommend
 from retrieval import retrieve
+from runtime_evidence import investigate
 from triage import failures, history
 
 mcp = FastMCP("Serenity Ops")
@@ -90,6 +91,24 @@ def explain_remediation(failure: int) -> str:
         "Give a manual validation step. If candidate is null, withhold a fix and explain why. "
         "Never execute changes. Similarity is not a probability.\n" + json.dumps(context)
     )
+
+
+@mcp.tool()
+def investigate_failure(failure: int) -> dict:
+    """Compare test evidence with a locally captured Jenkins and Kubernetes snapshot."""
+    with reader() as db:
+        return investigate(db, failure)
+
+
+@mcp.prompt()
+def explain_investigation(failure: int) -> str:
+    """Prepare an evidence-based investigation for the client model."""
+    data = investigate_failure(failure)
+    data["history"] = search_similar_fixes(failure)
+    return ("Separate test, application and infrastructure hypotheses. Cite run and failure IDs. "
+            "Flag missing or contradictory evidence. Current pod status and lifetime restarts "
+            "cannot establish build-time conditions. Never infer cause from co-occurrence. "
+            "Respect blocked fixes. Suggest read-only checks only.\n" + json.dumps(data))
 
 
 if __name__ == "__main__":

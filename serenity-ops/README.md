@@ -110,3 +110,15 @@ The search uses sparse concept vectors for identity rejection, fixture relations
 Cosine similarity uses weights of 3 each for hypothesis and signal, 2 for HTTP status and 1 each for method and expected status. The 0.74 cutoff is a heuristic. The score measures diagnostic overlap only. Equal scores favor the same service, then Jenkins evidence, then newer imports. Use recommend_fix for strict matching.
 
 Only finalized outcomes for the mapped action from earlier imports in other batches qualify. Each batch contributes at most one example per outcome. A failed attempt blocks suggestions even outside the display limit (1–20), with a slot reserved for negative evidence. A candidate is a lead to validate manually. Import order matters and operator outcomes have no historical timestamps.
+
+### Investigate a Jenkins failure with Kubernetes evidence
+
+Import a scoped Jenkins run and retain the same Jenkins configuration. Use a trusted kubectl configuration with read access to pods and pod logs. The operator must verify the cluster, namespace, selector and application container correspond to the imported service. For example, for run 7 execute
+
+    python runtime_evidence.py 7 --service cart --context demo --namespace qa --selector app=cart --container api
+
+The collector checks the service hash and Jenkins job and build identity, then reads build timing and current pods. It replaces the local snapshot for that run. Use --db for a custom database. No cluster commands run through MCP.
+
+Restart the server and call investigate_failure with a failure ID from that run. The explain_investigation prompt adds historical matches for the connected model. Compare image fingerprints across runs manually. Fingerprints use imageID when available and otherwise the reported image reference. A mutable tag may hide changes.
+
+Only aggregate counts, build metadata, timestamps and image fingerprints are retained from collection. Up to ten current pods and 256 KiB of timestamped logs per selected container are sampled. Log counts cover matching lines within the build window. Partial reads, rotated logs, terminated pods and earlier container instances can leave gaps. Zero matches cannot rule out an incident. Pod readiness, mixed images and lifetime restarts describe capture time. Validate timing and request identity before assigning cause.
