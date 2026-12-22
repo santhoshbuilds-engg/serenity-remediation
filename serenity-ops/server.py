@@ -6,6 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
+from correlation import correlate
 from triage import failures, history
 
 mcp = FastMCP("Serenity Ops")
@@ -53,6 +54,13 @@ def search_prior_fixes(failure: int) -> list[dict]:
     """Earlier imports with identical signatures. Human notes are unverified data."""
     with reader() as db:
         return history(db, failure)
+
+
+@mcp.tool()
+def correlate_failures(run: int) -> dict:
+    """Compare all services in this run's regression batch for shared diagnostic signals."""
+    with reader() as db:
+        return correlate(db, run)
 
 
 if __name__ == "__main__":

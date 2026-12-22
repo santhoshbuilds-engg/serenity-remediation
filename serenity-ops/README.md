@@ -59,3 +59,16 @@ New imports expose a diagnosis in list_failures and under diagnostics in get_fai
 * Status alone, expected denials and conflicting status fields do not establish a cause. Strength labels describe rule support, not probabilities. Only selected signals are retained.
 
 Run the HTML demo with a new scope to see the rules. Previously cached imports retain their original diagnostics. A fresh database and original reports are needed for a clean historical replay.
+
+### Compare services within one regression
+
+Give each project, environment and regression execution a unique batch label. Import one report per service into the same database. For example, with reports from two jobs, run
+
+    python triage.py cart.html --scope build-42 --service cart --batch demo-qa-1
+    python triage.py orders.html --scope build-87 --service orders --batch demo-qa-1
+
+Both Jenkins import modes also accept --service and --batch together. Reimport older reports with both flags to create scoped runs. Labels are case sensitive and stored as hashes. Keep a private mapping from run IDs to jobs.
+
+Call the read-only MCP tool correlate_failures with either run ID. A group requires at least two distinct service labels with matching supported hypotheses, actual HTTP status and non-status evidence. Check the returned example failure IDs with get_failure_context. Groups suggest shared symptoms. Verify timing and dependencies separately.
+
+Retries with different scopes count as additional findings for the same service. Examples cover up to 50 services per group. Missing metadata returns missing_context. A single service returns need_more_services.

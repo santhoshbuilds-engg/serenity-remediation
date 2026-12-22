@@ -8,6 +8,7 @@ import re
 import sqlite3
 from pathlib import Path
 
+from correlation import add_options, tag
 from details import overview
 from diagnosis import diagnose
 
@@ -111,6 +112,9 @@ def connect(path=".triage.db"):
     CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, digest TEXT UNIQUE, rows_seen INTEGER);
     CREATE TABLE IF NOT EXISTS failures(id INTEGER PRIMARY KEY, run INTEGER, signature TEXT,
         result TEXT, method TEXT, expected INTEGER, actual INTEGER, category TEXT);
+    CREATE TABLE IF NOT EXISTS run_context(run INTEGER PRIMARY KEY, batch TEXT, service TEXT);
+    CREATE INDEX IF NOT EXISTS by_batch ON run_context(batch,run);
+    CREATE INDEX IF NOT EXISTS by_run ON failures(run);
     CREATE TABLE IF NOT EXISTS diagnostics(failure INTEGER PRIMARY KEY, data TEXT);
     CREATE INDEX IF NOT EXISTS by_signature ON failures(signature,run);
     CREATE TABLE IF NOT EXISTS fixes(failure INTEGER PRIMARY KEY, note TEXT);
@@ -118,13 +122,19 @@ def connect(path=".triage.db"):
     return db
 
 
-def ingest(db, raw, suffix, scope):
+def ingest(db, raw, suffix, scope, *, batch=None, service=None):
+    if batch is not None or service is not None:
+        if not (batch and service and batch.strip() and service.strip()):
+            raise ValueError("Provide both batch and service")
+        scope = json.dumps([scope, tag(batch), tag(service)])
     digest = hashlib.sha256(scope.encode()+b"\0"+raw).hexdigest()
     with db:
         cursor = db.execute("INSERT OR IGNORE INTO runs VALUES(NULL,?,0)", (digest,))
         if not cursor.rowcount:
             return db.execute("SELECT id FROM runs WHERE digest=?", (digest,)).fetchone()[0]
         run = cursor.lastrowid
+        if batch:
+            db.execute("INSERT INTO run_context VALUES(?,?,?)", (run, tag(batch), tag(service)))
         count = 0
         for count, row in enumerate(read_report(raw, suffix), 1):
             if count > 50000:
@@ -169,9 +179,11 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("--scope", required=True, help="unique build or execution identifier")
     parser.add_argument("--db", default=".triage.db")
+    add_options(parser)
     args = parser.parse_args()
     with args.report.open("rb") as stream:
         content = stream.read(LIMIT+1)
     database = connect(args.db)
-    run_id = ingest(database, content, args.report.suffix.lower(), args.scope)
+    run_id = ingest(database, content, args.report.suffix.lower(), args.scope,
+                    batch=args.batch, service=args.service)
     print(json.dumps(dict(run=run_id, first_page=failures(database, run_id)), indent=2))

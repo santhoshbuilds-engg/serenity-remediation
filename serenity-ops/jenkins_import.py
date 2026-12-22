@@ -8,6 +8,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from correlation import add_options
 from triage import LIMIT, connect, ingest
 
 
@@ -91,8 +92,10 @@ if __name__ == "__main__":
     parser.add_argument("build", type=int, nargs="?")
     parser.add_argument("--queue-id", type=int)
     parser.add_argument("--timeout", type=int, default=300)
+    add_options(parser)
     args = parser.parse_args()
     if (args.build is None) == (args.queue_id is None):
         parser.error("Supply a build number or --queue-id")
     data, scope, name = collect(args.build, queue_id=args.queue_id, timeout=args.timeout)
-    print("Imported run", ingest(connect(), data, "."+name.split(".")[-1].lower(), scope))
+    print("Imported run", ingest(connect(), data, "."+name.split(".")[-1].lower(), scope,
+                                 batch=args.batch, service=args.service))
