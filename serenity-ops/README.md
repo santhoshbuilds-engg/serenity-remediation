@@ -41,3 +41,11 @@ Keep originals outside the checkout. Only derived fields, hashes and selected ac
 Run `python triage.py examples/overview.html --scope html-demo` and use get_failure_context with an ID from the result. The demo includes expandable synthetic responses. The importer retains up to 50 marked steps and 50 API calls per card, Java frame count, recognized assertion type and response format. A dash is a literal placeholder signal, not proof of a missing field. A forbidden HTML response alone cannot establish which component denied access.
 
 The parser expects local fragment targets, English labels and escaped response text inside details/pre. Unlinked rows remain overview-only. Real layouts may differ. Run the importer once to initialize the diagnostics table before using the updated server. Use a fresh database to reprocess old HTML imports without the existing import cache. Enriched signatures can differ from older overview signatures.
+
+### Import from a Jenkins queue item
+
+If the caller has a queue ID from a submitted job, run this instead of predicting the build number.
+
+    python jenkins_import.py --queue-id 101 --timeout 1800
+
+The optional polling budget defaults to 300 seconds and covers queue and build waiting. Individual requests have their own network timeouts. The importer checks the returned item ID, reads executable.number and verifies both the build number and queueId on the configured job before fetching the report. A cancelled, expired or mismatched item fails without falling back to the latest build. A polling timeout leaves Jenkins untouched. For expired queue records, use an independently confirmed completed build number. Both modes share the same import key for identical artifacts from the same build.

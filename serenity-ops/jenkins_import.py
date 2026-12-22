@@ -1,10 +1,13 @@
-"""Import one configured archived report from a completed, numbered build."""
+"""Read a configured report from a completed build or its Jenkins queue ID."""
 import argparse
+import json
 import os
+import ssl
+import time
 from urllib.parse import quote, urlsplit
 
 import httpx
-import ssl
+
 from triage import LIMIT, connect, ingest
 
 
@@ -15,22 +18,57 @@ def path(value):
     return [quote(p, safe="") for p in parts]
 
 
-def collect(build, get=httpx.stream):
+def positive(value):
+    if type(value) is not int or value < 1:
+        raise ValueError("Expected a positive integer identifier")
+    return value
+
+
+def wait_for_build(fetch, job, queue_id, timeout):
+    """Resolve one immutable queue item, then check ownership on the configured job."""
+    deadline = time.monotonic() + positive(timeout)
+    build = None
+    while True:
+        if build is None:
+            item = json.loads(fetch(f"/queue/item/{queue_id}/api/json?tree=id,cancelled,executable[number]"))
+            if positive(item.get("id")) != queue_id:
+                raise ValueError("Unexpected queue item")
+            if item.get("cancelled"):
+                raise RuntimeError("Queue item cancelled")
+            if item.get("executable") is not None:
+                build = positive(item["executable"].get("number"))
+        if build is not None:
+            info = json.loads(fetch(f"{job}/{build}/api/json?tree=number,queueId,building,result"))
+            if positive(info.get("number")) != build or positive(info.get("queueId")) != queue_id:
+                raise ValueError("Build does not belong to requested queue item")
+            if info.get("building") is False and info.get("result"):
+                return build
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Jenkins polling expired")
+        time.sleep(min(5, remaining))
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Jenkins polling expired")
+
+
+def collect(build=None, get=httpx.stream, *, queue_id=None, timeout=300):
+    if (build is None) == (queue_id is None):
+        raise ValueError("Supply exactly one build number or queue ID")
     base = os.environ["JENKINS_URL"].rstrip("/")
     uri = urlsplit(base)
     if (uri.scheme != "https" or not uri.hostname or uri.username is not None
-            or uri.query or uri.fragment or build < 1):
-        raise ValueError("Invalid endpoint or build")
-    job = "/job/".join(path(os.environ["JENKINS_JOB"]))
+            or uri.query or uri.fragment):
+        raise ValueError("Invalid endpoint")
+    job = "/job/" + "/job/".join(path(os.environ["JENKINS_JOB"]))
     artifact = os.environ["REPORT_ARTIFACT"]
-    root = f"{base}/job/{job}/{build}"
+    auth = os.environ["JENKINS_USER"], os.environ["JENKINS_TOKEN"]
+    context = ssl.create_default_context(cafile=os.getenv("JENKINS_CA"))
 
     def fetch(relative):
-        auth = os.environ["JENKINS_USER"], os.environ["JENKINS_TOKEN"]
-        with get("GET", root+relative, auth=auth, timeout=30,
-                 verify=ssl.create_default_context(cafile=os.getenv("JENKINS_CA")), follow_redirects=False) as response:
+        with get("GET", base+relative, auth=auth, timeout=30,
+                 verify=context, follow_redirects=False) as response:
             if response.status_code != 200:
-                raise RuntimeError(f"Archive request failed ({response.status_code})")
+                raise RuntimeError(f"Jenkins request failed ({response.status_code})")
             data = bytearray()
             for chunk in response.iter_bytes(65536):
                 data.extend(chunk)
@@ -38,16 +76,23 @@ def collect(build, get=httpx.stream):
                     raise ValueError("Artifact too large")
             return bytes(data)
 
-    import json
-    info = json.loads(fetch("/api/json?tree=number,building,result"))
-    if info.get("number") != build or info.get("building") is not False or not info.get("result"):
-        raise ValueError("Expected completed build")
-    return fetch("/artifact/"+"/".join(path(artifact))), root, artifact
+    if queue_id is not None:
+        build = wait_for_build(fetch, job, positive(queue_id), timeout)
+    else:
+        info = json.loads(fetch(f"{job}/{positive(build)}/api/json?tree=number,building,result"))
+        if positive(info.get("number")) != build or info.get("building") is not False or not info.get("result"):
+            raise ValueError("Expected completed build")
+    root = f"{job}/{build}"
+    return fetch(root+"/artifact/"+"/".join(path(artifact))), base+root, artifact
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("build", type=int)
+    parser.add_argument("build", type=int, nargs="?")
+    parser.add_argument("--queue-id", type=int)
+    parser.add_argument("--timeout", type=int, default=300)
     args = parser.parse_args()
-    data, scope, name = collect(args.build)
+    if (args.build is None) == (args.queue_id is None):
+        parser.error("Supply a build number or --queue-id")
+    data, scope, name = collect(args.build, queue_id=args.queue_id, timeout=args.timeout)
     print("Imported run", ingest(connect(), data, "."+name.split(".")[-1].lower(), scope))
