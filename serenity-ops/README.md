@@ -122,3 +122,31 @@ The collector checks the service hash and Jenkins job and build identity, then r
 Restart the server and call investigate_failure with a failure ID from that run. The explain_investigation prompt adds historical matches for the connected model. Compare image fingerprints across runs manually. Fingerprints use imageID when available and otherwise the reported image reference. A mutable tag may hide changes.
 
 Only aggregate counts, build metadata, timestamps and image fingerprints are retained from collection. Up to ten current pods and 256 KiB of timestamped logs per selected container are sampled. Log counts cover matching lines within the build window. Partial reads, rotated logs, terminated pods and earlier container instances can leave gaps. Zero matches cannot rule out an incident. Pod readiness, mixed images and lifetime restarts describe capture time. Validate timing and request identity before assigning cause.
+
+### Automatic investigation after Jenkins imports
+
+On a trusted collector, set TRIAGE_AUTO=1 once to investigate each scoped Jenkins import. Alternatively pass --investigate on a single invocation. Run the importer from your regression driver for each submitted queue item, including failed builds. This hook runs after the artifact is imported and any requested rerun verification completes. It does not watch Jenkins independently. A build without a readable report cannot start this workflow.
+
+    export TRIAGE_AUTO=1
+    export TRIAGE_DB=/srv/triage/demo.db
+    export TRIAGE_TARGETS=/srv/triage/targets.json
+    export TRIAGE_REPORTS=/srv/triage/reports
+    python jenkins_import.py --queue-id 101 --timeout 1800 --batch demo-qa-1 --service cart
+
+Use the same database and output directory for all services in a project and environment. Configure Jenkins as described above for each job. Protect the local targets file from changes by untrusted builds. Map each service label to its full encoded Jenkins job URL and read-only Kubernetes target. Example targets.json
+
+```json
+{
+  "cart": {
+    "job_url": "https://example.invalid/job/demo",
+    "context": "demo",
+    "namespace": "qa",
+    "selector": "app=cart",
+    "container": "api"
+  }
+}
+```
+
+Each import refreshes one self-contained HTML file named after the hashed batch. The console prints its path. The report covers all imports received so far, including retries, shared patterns, per-run coverage, diagnostic checks and up to three historical examples per failure. Expand a finding to inspect the evidence. The report is deterministic apart from collection data and timestamps. No LLM or automatic fixes are invoked.
+
+Only the newly imported run is eligible for cluster reads. Runs without findings skip collection. Existing snapshots are reused. Use runtime_evidence.py to refresh a stale snapshot and repeat the import to regenerate the report. Missing configuration, a mismatched target or a collection failure leaves a report with missing evidence. Check the console status and correct the target or access issue before retrying. Partial coverage indicates missing samples or unmatched pods. Keep reports private.

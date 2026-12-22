@@ -106,16 +106,22 @@ if __name__ == "__main__":
     parser.add_argument("--queue-id", type=int)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--verify", type=int, action="append", default=[])
+    parser.add_argument("--investigate", action="store_true", default=os.getenv("TRIAGE_AUTO") == "1")
     add_options(parser)
     args = parser.parse_args()
     if (args.build is None) == (args.queue_id is None):
         parser.error("Supply a build number or --queue-id")
-    if args.verify and not (args.batch and args.service):
-        parser.error("Verification requires --batch and --service")
+    if (args.verify or args.investigate) and not (args.batch and args.service):
+        parser.error("Verification and investigation require --batch and --service")
     data, scope, name = collect(args.build, queue_id=args.queue_id, timeout=args.timeout)
-    db = connect()
+    db = connect(os.getenv("TRIAGE_DB", ".triage.db"))
     run = ingest(db, data, "."+name.split(".")[-1].lower(), scope,
                  batch=args.batch, service=args.service, jenkins=True)
     print("Imported run", run)
     for failure in args.verify:
         print("Failure", failure, verify(db, failure, run))
+    if args.investigate:
+        from orchestration import automate
+        status, output = automate(db, run, args.service, os.getenv("TRIAGE_TARGETS"),
+                                  os.getenv("TRIAGE_REPORTS", "reports"))
+        print("Evidence", status, "Report", output)
