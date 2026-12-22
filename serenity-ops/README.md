@@ -1,0 +1,37 @@
+# Serenity Ops
+
+Local regression investigation for a single project and environment. Import an archived test report, inspect failure patterns over MCP and retrieve previously recorded operator actions. This is a clean implementation from observed behavior. All examples use a fictional shopping cart.
+
+## Try the sample
+
+Use Python 3.12 in a fresh virtual environment. Run from this directory.
+
+    python -m pip install -r requirements.txt
+    python -m unittest -v
+    python triage.py examples/failures.csv --scope demo-42
+    python record.py 1 renewed-test-identity
+    python triage.py examples/failures.csv --scope demo-43
+    python server.py
+
+The recording example assumes an empty database. The server speaks MCP over stdio. Configure your MCP client to launch the virtual environment's Python with the absolute path to server.py and set TRIAGE_DB to the absolute path of .triage.db. CLI imports and record.py default to the working directory. Keep separate working directories for different projects and environments.
+
+Ask your client to list_runs, list_failures for run 2, get_failure_context for failure 7 and search_prior_fixes for that failure. On a fresh demo, two authentication findings share HTTP 401. Only one has the same signature as failure 7. A previous operator action is a lead, never proof. Do not change an expected 400 to 401 simply to pass a test.
+
+## Report boundaries
+
+* Export the failure sheet as UTF-8 CSV with quoted multiline cells or XLSX (serenity_failures tab or active sheet). See examples/failures.csv for the inferred header layout. Required fields are result plus test_name, title or story_class. HTTP numbers and strings such as HTTP 401 are supported. Extra fields are discarded. Use trusted workbooks with literal values.
+* Basic Serenity JSON supports a single outcome or a list, including result, name or title and optional top-level testSteps with a failing step's restQuery. Nested scenarios and preceding request association are outside this adapter.
+* For an HTML overview, use a table with Test Case, HTTP and What Went Wrong headers. Only overview rows are imported. Details, aggregate cards and links are ignored. The sample shows 28 passes, five failures and one error. The table alone yields six FINDING records without a failure/error split. Do not use failure-only inputs to calculate pass rate.
+* Use one format per build. The import key combines scope and file bytes. A changed export creates another run. Exact history uses import order and a hash of selected identity fields, method, status pair and category. Changing steps or formats can change the hash. Missing details can merge distinct causes. No model or embedding service receives the original report.
+
+## Optional Jenkins collection
+
+Configure JENKINS_URL (HTTPS), JENKINS_JOB (folder/job), REPORT_ARTIFACT (relative archived file), JENKINS_USER and JENKINS_TOKEN in the runner environment. JENKINS_CA optionally points to a trusted CA file. Use a read-only account. After a completed build run:
+
+    python jenkins_import.py 42
+
+Pass the actual numbered build from the completed run. The importer validates the build response and refuses redirects. The 16 MB input limit applies per file. Run python -m unittest -v from this directory for offline verification.
+
+## Privacy and scope
+
+Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. No remote writes, job scheduling, Kubernetes operations, automated patching or CI verification of human notes are implemented.

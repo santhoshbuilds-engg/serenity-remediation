@@ -1,0 +1,13 @@
+.*
+!.gitignore
+__pycache__/
+*.db*
+*.sqlite*
+*.log
+*.csv
+*.xlsx
+*.html
+*.json
+!examples/overview.html
+!examples/failures.csv
+reports/

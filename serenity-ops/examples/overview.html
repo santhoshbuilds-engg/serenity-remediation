@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Serenity Ops | Sample run</title>
+<style>
+body{background:#f4f6fa;color:#182c42;font:16px/1.6 system-ui;margin:6% auto;padding:0 5%;max-width:970px}
+header{color:#136960;font-weight:bold;letter-spacing:.12em;font-size:13px}
+h1{margin:.35em 0}section{background:#123546;color:white;padding:22px;border-radius:12px;display:flex;justify-content:space-around;flex-wrap:wrap}
+b{display:block;font-size:26px}table{border-collapse:collapse;background:white;width:100%}td,th{padding:12px;border-bottom:1px solid #dae1eb;text-align:left}th{color:#176861}div{overflow:auto}
+</style>
+<header>SERENITY OPS / SYNTHETIC RUN 42</header>
+<h1>Regression triage</h1>
+<section><span>Total<b>34</b></span><span>Passed<b>28 · 82.4%</b></span><span>Failed<b>5</b></span><span>Errors<b>1</b></span></section>
+<h2>Quick triage overview</h2>
+<div><table><tr><th>Test Case</th><th>Owner</th><th>Category</th><th>HTTP</th><th>What Went Wrong</th><th>Jira</th></tr>
+<tr><td>Edit cart</td><td>QA</td><td>Authentication</td><td>401</td><td>Expected HTTP 400, received 401</td><td>DEMO-1</td></tr>
+<tr><td>Create cart</td><td>QA</td><td>Authentication</td><td>401</td><td>Expected HTTP 201, received 401</td><td>DEMO-2</td></tr>
+<tr><td>Add item</td><td>QA</td><td>Validation</td><td>400</td><td>Expected HTTP 201, received 400</td><td>DEMO-3</td></tr>
+<tr><td>Apply voucher</td><td>QA</td><td>Validation</td><td>400</td><td>Expected HTTP 200, received 400</td><td>DEMO-4</td></tr>
+<tr><td>Read total</td><td>Engineering</td><td>Assertion</td><td>200</td><td>Total differs from fixture</td><td>DEMO-5</td></tr>
+<tr><td>Archive cart</td><td>Platform</td><td>Permission</td><td>403</td><td>Expected HTTP 202, received 403</td><td>DEMO-6</td></tr>
+</table></div><p>Illustrative data only. Confirm suspected causes against the original run.</p></html>

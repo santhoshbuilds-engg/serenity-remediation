@@ -1,0 +1,19 @@
+json_file,result,category,story_class,test_name,title,duration_sec,failing_step_num,failing_step,expected,actual,error_type,error_message,stack_location,stack_trace_frames,api_called,api_method,api_url,api_status_code,api_request_payload,api_response_snippet,api_call_trail,test_journey_text,sprints
+1.json,FAILURE,Authentication,SampleCart,Edit cart,Edit cart,1.2,2,Check response,HTTP 400,HTTP 401,AssertionError,"Expected HTTP 400, received 401",,,,PUT,https://example.invalid/cart,401,"{
+""sample"": true
+}",{},PUT,,
+2.json,FAILURE,Authentication,SampleCart,Create cart,Create cart,1.2,2,Check response,HTTP 201,HTTP 401,AssertionError,"Expected HTTP 201, received 401",,,,POST,https://example.invalid/cart,401,"{
+""sample"": true
+}",{},POST,,
+3.json,FAILURE,Validation,SampleCart,Add item,Add item,1.2,2,Check response,HTTP 201,HTTP 400,AssertionError,"Expected HTTP 201, received 400",,,,POST,https://example.invalid/cart,400,"{
+""sample"": true
+}",{},POST,,
+4.json,FAILURE,Validation,SampleCart,Apply voucher,Apply voucher,1.2,2,Check response,HTTP 200,HTTP 400,AssertionError,"Expected HTTP 200, received 400",,,,PUT,https://example.invalid/cart,400,"{
+""sample"": true
+}",{},PUT,,
+5.json,FAILURE,Assertion,SampleCart,Read total,Read total,1.2,2,Check response,HTTP 200,HTTP 200,AssertionError,Total differs from fixture,,,,GET,https://example.invalid/cart,200,"{
+""sample"": true
+}",{},GET,,
+6.json,ERROR,Permission,SampleCart,Archive cart,Archive cart,1.2,2,Check response,HTTP 202,HTTP 403,AssertionError,"Expected HTTP 202, received 403",,,,POST,https://example.invalid/cart,403,"{
+""sample"": true
+}",{},POST,,
