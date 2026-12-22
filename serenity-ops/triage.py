@@ -8,7 +8,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from lxml import html
+from details import overview
 
 LIMIT = 16_000_000
 csv.field_size_limit(LIMIT)
@@ -84,17 +84,7 @@ def read_report(raw, suffix):
     if suffix == ".csv":
         yield from table_rows(csv.reader(io.StringIO(text, newline=""), strict=True))
     elif suffix == ".html":
-        for table in html.fromstring(text).xpath("//table"):
-            rows = iter([[c.text_content().strip() for c in r.xpath("./td|./th")]
-                         for r in table.xpath(".//tr")])
-            keys = [v.lower() for v in next(rows, [])]
-            if {"test case", "http", "what went wrong"} <= set(keys):
-                for cells in rows:
-                    entry = dict(zip(keys, cells, strict=True))
-                    yield dict(result="FINDING", title=entry["test case"],
-                               actual=entry["http"])
-                return
-        raise ValueError("Missing triage overview")
+        yield from overview(text, code)
     elif suffix == ".json":
         data = json.loads(text)
         for item in data if isinstance(data, list) else [data]:
@@ -119,6 +109,7 @@ def connect(path=".triage.db"):
     CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, digest TEXT UNIQUE, rows_seen INTEGER);
     CREATE TABLE IF NOT EXISTS failures(id INTEGER PRIMARY KEY, run INTEGER, signature TEXT,
         result TEXT, method TEXT, expected INTEGER, actual INTEGER, category TEXT);
+    CREATE TABLE IF NOT EXISTS diagnostics(failure INTEGER PRIMARY KEY, data TEXT);
     CREATE INDEX IF NOT EXISTS by_signature ON failures(signature,run);
     CREATE TABLE IF NOT EXISTS fixes(failure INTEGER PRIMARY KEY, note TEXT);
     """)
@@ -138,8 +129,11 @@ def ingest(db, raw, suffix, scope):
                 raise ValueError("Row limit exceeded")
             item = normalize(row)
             if item:
-                db.execute("""INSERT INTO failures VALUES(NULL,:run,:signature,:result,
+                inserted = db.execute("""INSERT INTO failures VALUES(NULL,:run,:signature,:result,
                            :method,:expected,:actual,:category)""", dict(item, run=run))
+                if suffix == ".html" and row.get("diagnostics"):
+                    db.execute("INSERT INTO diagnostics VALUES(?,?)",
+                               (inserted.lastrowid, json.dumps(row["diagnostics"])))
         db.execute("UPDATE runs SET rows_seen=? WHERE id=?", (count, run))
     return run
 

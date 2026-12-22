@@ -21,7 +21,7 @@ Ask your client to list_runs, list_failures for run 2, get_failure_context for f
 
 * Export the failure sheet as UTF-8 CSV with quoted multiline cells or XLSX (serenity_failures tab or active sheet). See examples/failures.csv for the inferred header layout. Required fields are result plus test_name, title or story_class. HTTP numbers and strings such as HTTP 401 are supported. Extra fields are discarded. Use trusted workbooks with literal values.
 * Basic Serenity JSON supports a single outcome or a list, including result, name or title and optional top-level testSteps with a failing step's restQuery. Nested scenarios and preceding request association are outside this adapter.
-* For an HTML overview, use a table with Test Case, HTTP and What Went Wrong headers. Only overview rows are imported. Details, aggregate cards and links are ignored. The sample shows 28 passes, five failures and one error. The table alone yields six FINDING records without a failure/error split. Do not use failure-only inputs to calculate pass rate.
+* For an HTML overview, use a table with Test Case, HTTP and What Went Wrong headers. Each overview row produces one finding. Local fragment links can enrich it from a matching detail card. Aggregate cards are ignored. The sample shows 28 passes, five failures and one error. The table alone yields six FINDING records without a failure/error split. Do not use failure-only inputs to calculate pass rate.
 * Use one format per build. The import key combines scope and file bytes. A changed export creates another run. Exact history uses import order and a hash of selected identity fields, method, status pair and category. Changing steps or formats can change the hash. Missing details can merge distinct causes. No model or embedding service receives the original report.
 
 ## Optional Jenkins collection
@@ -35,3 +35,9 @@ Pass the actual numbered build from the completed run. The importer validates th
 ## Privacy and scope
 
 Keep originals outside the checkout. Only derived fields, hashes and selected action codes are persisted. Hashes are linkable pseudonyms. Protect the database as private data. Raw bodies, URLs, ticket references, identity fields and logs are excluded from MCP output. Only the local operator can record an action through the CLI. No remote writes, job scheduling, Kubernetes operations, automated patching or CI verification of human notes are implemented.
+
+### Linked HTML evidence
+
+Run `python triage.py examples/overview.html --scope html-demo` and use get_failure_context with an ID from the result. The demo includes expandable synthetic responses. The importer retains up to 50 marked steps and 50 API calls per card, Java frame count, recognized assertion type and response format. A dash is a literal placeholder signal, not proof of a missing field. A forbidden HTML response alone cannot establish which component denied access.
+
+The parser expects local fragment targets, English labels and escaped response text inside details/pre. Unlinked rows remain overview-only. Real layouts may differ. Run the importer once to initialize the diagnostics table before using the updated server. Use a fresh database to reprocess old HTML imports without the existing import cache. Enriched signatures can differ from older overview signatures.

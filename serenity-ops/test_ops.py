@@ -80,3 +80,27 @@ class Tests(unittest.TestCase):
         response.status_code = 302
         with self.assertRaises(RuntimeError):
             collect(42, get)
+
+    def test_linked_details(self):
+        raw = Path("examples/overview.html").read_bytes()
+        run = ingest(self.db, raw, ".html", "b")
+        self.assertEqual(len(failures(self.db, run)), 6)
+        with patch.dict(os.environ, TRIAGE_DB=str(self.file)):
+            detail = server.get_failure_context(5)["diagnostics"]
+            self.assertEqual(detail["assertion"], "json_path")
+            self.assertEqual(detail["value_shape"], "dash")
+            self.assertEqual(detail["response_format"], "json")
+            self.assertEqual(detail["steps"][-1], {"number":4, "passed":False})
+            self.assertEqual(detail["calls"], [{"method":"POST","status":201},
+                                               {"method":"GET","status":200}])
+            denied = server.get_failure_context(6)
+            self.assertEqual(denied["diagnostics"]["response_format"], "html")
+            self.assertEqual(denied["expected"], 202)
+            self.assertEqual(denied["category"], "permission")
+        for token in (b"identity unavailable", b"Forbidden", b"SampleCart", b"/cart"):
+            self.assertNotIn(token, self.file.read_bytes())
+
+    def test_wrong_target(self):
+        raw = Path("examples/overview.html").read_bytes()
+        run = ingest(self.db, raw.replace(b'href="#case1"', b'href="#case6"'), ".html", "c")
+        self.assertIsNone(failures(self.db, run)[0]["expected"])

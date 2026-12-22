@@ -5,16 +5,76 @@ body{background:#f4f6fa;color:#182c42;font:16px/1.6 system-ui;margin:6% auto;pad
 header{color:#136960;font-weight:bold;letter-spacing:.12em;font-size:13px}
 h1{margin:.35em 0}section{background:#123546;color:white;padding:22px;border-radius:12px;display:flex;justify-content:space-around;flex-wrap:wrap}
 b{display:block;font-size:26px}table{border-collapse:collapse;background:white;width:100%}td,th{padding:12px;border-bottom:1px solid #dae1eb;text-align:left}th{color:#176861}div{overflow:auto}
-</style>
+article{margin:24px 0;padding:20px;background:white;border-radius:12px}pre{background:#123546;color:white;padding:14px;overflow:auto}summary,a{cursor:pointer;color:#176861}article:target{outline:2px solid teal}</style>
 <header>SERENITY OPS / SYNTHETIC RUN 42</header>
 <h1>Regression triage</h1>
 <section><span>Total<b>34</b></span><span>Passed<b>28 · 82.4%</b></span><span>Failed<b>5</b></span><span>Errors<b>1</b></span></section>
 <h2>Quick triage overview</h2>
 <div><table><tr><th>Test Case</th><th>Owner</th><th>Category</th><th>HTTP</th><th>What Went Wrong</th><th>Jira</th></tr>
-<tr><td>Edit cart</td><td>QA</td><td>Authentication</td><td>401</td><td>Expected HTTP 400, received 401</td><td>DEMO-1</td></tr>
-<tr><td>Create cart</td><td>QA</td><td>Authentication</td><td>401</td><td>Expected HTTP 201, received 401</td><td>DEMO-2</td></tr>
-<tr><td>Add item</td><td>QA</td><td>Validation</td><td>400</td><td>Expected HTTP 201, received 400</td><td>DEMO-3</td></tr>
-<tr><td>Apply voucher</td><td>QA</td><td>Validation</td><td>400</td><td>Expected HTTP 200, received 400</td><td>DEMO-4</td></tr>
-<tr><td>Read total</td><td>Engineering</td><td>Assertion</td><td>200</td><td>Total differs from fixture</td><td>DEMO-5</td></tr>
-<tr><td>Archive cart</td><td>Platform</td><td>Permission</td><td>403</td><td>Expected HTTP 202, received 403</td><td>DEMO-6</td></tr>
-</table></div><p>Illustrative data only. Confirm suspected causes against the original run.</p></html>
+<tr><td><a href="#case1">Edit cart</a></td><td>QA</td><td>Authentication</td><td>401</td><td>Expected HTTP 400, received 401</td><td>DEMO-1</td></tr>
+<tr><td><a href="#case2">Create cart</a></td><td>QA</td><td>Authentication</td><td>401</td><td>Expected HTTP 201, received 401</td><td>DEMO-2</td></tr>
+<tr><td><a href="#case3">Add item</a></td><td>QA</td><td>Validation</td><td>400</td><td>Expected HTTP 201, received 400</td><td>DEMO-3</td></tr>
+<tr><td><a href="#case4">Apply voucher</a></td><td>QA</td><td>Validation</td><td>400</td><td>Expected HTTP 200, received 400</td><td>DEMO-4</td></tr>
+<tr><td><a href="#case5">Read total</a></td><td>Engineering</td><td>Assertion</td><td>200</td><td>Total differs from fixture</td><td>DEMO-5</td></tr>
+<tr><td><a href="#case6">Archive cart</a></td><td>Platform</td><td>Permission</td><td>403</td><td>Expected HTTP 202, received 403</td><td>DEMO-6</td></tr>
+</table></div><p>Illustrative data only. Confirm suspected causes against the original run.</p>
+<article id="case1">
+<h3>1. Edit cart</h3><p>Expected HTTP 400 Actual HTTP 401</p>
+<p>✅ Step #1: Prepare fixture<br>❌ Step #4: Verify result</p>
+<div>API Called: PUT /cart → HTTP 401</div><div>API Call Trail: #3: PUT /cart → HTTP 401</div>
+<div>Java Code Frame: SampleCart.check(SampleCart.java:42)</div>
+<p>Raw Assertion / Error: Unexpected HTTP status</p>
+<details><summary>View Request Payload Sent</summary><pre>{"sample":true}</pre></details>
+<details><summary>Actual API Response Received</summary><pre>{&quot;error&quot;:&quot;identity unavailable&quot;}</pre></details>
+</article>
+
+<article id="case2">
+<h3>2. Create cart</h3><p>Expected HTTP 201 Actual HTTP 401</p>
+<p>✅ Step #1: Prepare fixture<br>❌ Step #4: Verify result</p>
+<div>API Called: POST /cart → HTTP 401</div><div>API Call Trail: #3: POST /cart → HTTP 401</div>
+<div>Java Code Frame: SampleCart.check(SampleCart.java:42)</div>
+<p>Raw Assertion / Error: Unexpected HTTP status</p>
+<details><summary>View Request Payload Sent</summary><pre>{"sample":true}</pre></details>
+<details><summary>Actual API Response Received</summary><pre>{&quot;error&quot;:&quot;identity unavailable&quot;}</pre></details>
+</article>
+
+<article id="case3">
+<h3>3. Add item</h3><p>Expected HTTP 201 Actual HTTP 400</p>
+<p>✅ Step #1: Prepare fixture<br>❌ Step #4: Verify result</p>
+<div>API Called: POST /cart → HTTP 400</div><div>API Call Trail: #3: POST /cart → HTTP 400</div>
+<div>Java Code Frame: SampleCart.check(SampleCart.java:42)</div>
+<p>Raw Assertion / Error: Unexpected HTTP status</p>
+<details><summary>View Request Payload Sent</summary><pre>{"sample":true}</pre></details>
+<details><summary>Actual API Response Received</summary><pre>{&quot;error&quot;:&quot;invalid item&quot;}</pre></details>
+</article>
+
+<article id="case4">
+<h3>4. Apply voucher</h3><p>Expected HTTP 200 Actual HTTP 400</p>
+<p>✅ Step #1: Prepare fixture<br>❌ Step #4: Verify result</p>
+<div>API Called: PUT /cart → HTTP 400</div><div>API Call Trail: #2: POST /cart → HTTP 201 → #3: PUT /cart → HTTP 400</div>
+<div>Java Code Frame: SampleCart.check(SampleCart.java:42)</div>
+<p>Raw Assertion / Error: Unexpected HTTP status</p>
+<details><summary>View Request Payload Sent</summary><pre>{"sample":true}</pre></details>
+<details><summary>Actual API Response Received</summary><pre>{&quot;error&quot;:&quot;unknown voucher&quot;}</pre></details>
+</article>
+
+<article id="case5">
+<h3>5. Read total</h3><p>Expected 12 Actual -</p>
+<p>✅ Step #1: Prepare fixture<br>❌ Step #4: Verify result</p>
+<div>API Called: GET /cart → HTTP 200</div><div>API Call Trail: #2: POST /cart → HTTP 201 → #3: GET /cart → HTTP 200</div>
+<div>Java Code Frame: SampleCart.check(SampleCart.java:42)</div>
+<p>Raw Assertion / Error: JSON path total doesn't match. Expected 12 Actual: -</p>
+<details><summary>View Request Payload Sent</summary><pre>{"sample":true}</pre></details>
+<details><summary>Actual API Response Received</summary><pre>{&quot;total&quot;:&quot;-&quot;}</pre></details>
+</article>
+
+<article id="case6">
+<h3>6. Archive cart</h3><p>Expected HTTP 202 Actual HTTP 403</p>
+<p>✅ Step #1: Prepare fixture<br>❌ Step #4: Verify result</p>
+<div>API Called: POST /cart → HTTP 403</div><div>API Call Trail: #3: POST /cart → HTTP 403</div>
+<div>Java Code Frame: SampleCart.check(SampleCart.java:42)</div>
+<p>Raw Assertion / Error: Unexpected HTTP status</p>
+<details><summary>View Request Payload Sent</summary><pre>{"sample":true}</pre></details>
+<details><summary>Actual API Response Received</summary><pre>&lt;html&gt;&lt;body&gt;Forbidden&lt;/body&gt;&lt;/html&gt;</pre></details>
+</article>
+</html>

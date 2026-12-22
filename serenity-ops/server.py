@@ -1,4 +1,5 @@
 """Read-only MCP interface to a single local project database."""
+import json
 import os
 import sqlite3
 from contextlib import closing
@@ -43,7 +44,8 @@ def get_failure_context(failure: int) -> dict:
             return {}
         count = db.execute("""SELECT count(*) FROM failures WHERE run=:run
                             AND actual IS :actual AND category=:category""", dict(item)).fetchone()[0]
-        return dict(item, similar_signals=count)
+        detail = db.execute("SELECT data FROM diagnostics WHERE failure=?", (failure,)).fetchone()
+        return dict(item, similar_signals=count, diagnostics=json.loads(detail[0]) if detail else {})
 
 
 @mcp.tool()
