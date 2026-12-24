@@ -275,3 +275,13 @@ Install LangGraph, LangChain and the integration package for your chosen model p
 The command sends the graph's derived evidence and historical matches to the configured provider. This can include failure IDs, HTTP codes, diagnostic labels and linkable hashes. It does not send raw reports or screenshots. Any external model or tracing service may retain its inputs and outputs according to its configuration. Select an approved provider before using real data. The model output is unverified and requires review. No tools, code edits, PRs or Jenkins actions are available to the model in this workflow.
 
 When no model is configured, use the original graph example to inspect the evidence locally. Model and network failures produce a generic error. Configure provider-specific timeouts and cost controls in your provider setup as appropriate.
+
+### Locate a Java stack frame in a local checkout
+
+Use a stack frame from the original report and an authorized local checkout.
+
+    python java_localize.py /path/to/checkout --frame 'at com.example.CartTest.createsCart(CartTest.java:42)'
+
+The command lists matching relative paths, the requested line and whether it exists in each file. Package-path matches appear first, followed by other files with the same name. Inner classes can share their enclosing source file. Generated build directories and symlinks are skipped.
+
+This is filename and package-path matching, not Java parsing or proof of the failing method. Check the Git revision used by the Jenkins build and inspect the source manually. The compact importer deliberately stores hashes instead of raw Java frames, so it cannot automatically supply a frame. This local CLI does not modify files, access Jenkins, invoke an LLM or expose source through MCP. Synthetic tests cover duplicate filenames, out-of-range lines and symlink escape. Real source and Serenity version validation remain necessary.
