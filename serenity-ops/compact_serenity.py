@@ -37,7 +37,7 @@ def refs(step):
     return [x.get("screenshot") if isinstance(x, dict) else x for x in found]
 
 
-def import_directory(db, directory, scope, service, batch, bundle_dir, max_images=0, max_image_bytes=1_000_000, jenkins=False):
+def import_directory(db, directory, scope, service, batch, bundle_dir, max_images=0, max_image_bytes=1_000_000, jenkins=False, masks=None):
     root = Path(directory).resolve(strict=True)
     if not root.is_dir() or not scope.strip() or not service.strip() or not batch.strip():
         raise ValueError("A directory and nonempty scope, service and batch are required")
@@ -104,10 +104,16 @@ def import_directory(db, directory, scope, service, batch, bundle_dir, max_image
                 valid = (data.startswith(b"\x89PNG\r\n\x1a\n") if image.suffix.lower() == ".png"
                          else data.startswith(b"\xff\xd8\xff"))
                 if valid:
+                    if masks:
+                        from image_privacy import process
+                        data = process(data, masks)
+                        suffix = ".jpg"
+                    else:
+                        suffix = image.suffix.lower()
                     image_total += len(data)
                     if image_total > 20_000_000:
                         raise ValueError("Screenshot budget exceeded")
-                    selected.append((identity, digest(data.hex()), image.suffix.lower(), data))
+                    selected.append((identity, digest(data.hex()), suffix, data))
     payload = json.dumps(rows, ensure_ascii=False).encode()
     if len(payload) > LIMIT:
         raise ValueError("Normalized data exceeds ingestion limit")
@@ -151,7 +157,9 @@ if __name__ == "__main__":
     p.add_argument("--db", default=".triage.db")
     p.add_argument("--bundle-dir", default=".failure-bundles")
     p.add_argument("--max-images", type=int, choices=[0, 1, 2], default=0)
+    p.add_argument("--mask", action="append", default=[], help="Pixel rectangle x1,y1,x2,y2; required to process images")
     p.add_argument("--max-image-bytes", type=int, default=1_000_000)
     a = vars(p.parse_args())
+    a["masks"] = [list(map(int, mask.split(","))) for mask in a.pop("mask")]
     db = connect(a.pop("db"))
     print(json.dumps(import_directory(db, **a), indent=2))

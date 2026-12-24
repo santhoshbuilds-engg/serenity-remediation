@@ -9,6 +9,7 @@ from mcp.server.fastmcp import FastMCP
 from correlation import correlate
 from recommendations import recommend
 from retrieval import retrieve
+from hybrid_history import search
 from runtime_evidence import investigate
 from triage import failures, history
 
@@ -124,6 +125,13 @@ def compact_run(run: int, offset: int = 0) -> dict:
             AS screenshot_count FROM compact_results c WHERE c.run=? ORDER BY c.position LIMIT 100 OFFSET ?""",
             (run, max(0, offset)))
         return {"status": "available", "tests": [dict(r) for r in rows]}
+
+
+@mcp.tool()
+def search_hybrid_history(failure: int, query: str, limit: int = 5) -> dict:
+    """Rank eligible historical matches using sanitized keyword and concept signals."""
+    with reader() as db:
+        return search(db, failure, query, limit)
 
 
 if __name__ == "__main__":

@@ -246,7 +246,7 @@ By default no screenshots are retained. To keep up to two original PNG or JPEG f
 
     python compact_serenity.py /path/to/serenity --scope build-42 --batch qa-42 --service cart --max-images 2 --bundle-dir .failure-bundles
 
-These images are copied as-is and may contain sensitive information. They are not sanitized or compressed and must be stored privately. Files above --max-image-bytes (default one million) are skipped. The import caps copied images at 20 MB per run and outcome JSON at 100 MB in total. Bundle filenames are content hashes. Screenshot metadata is kept in compact_images, and compact_run exposes counts only. Screenshots can be listed and exported locally as described below. Automatic expiry, artifact links and screenshot redaction are not implemented. Removing database rows does not remove bundle files. Reimporting with a smaller image limit does not delete previously retained images.
+Without optional masks these images are copied as-is and may contain sensitive information. Store them privately. Files above --max-image-bytes (default one million) are skipped. The import caps copied images at 20 MB per run and outcome JSON at 100 MB in total. Bundle filenames are content hashes. Screenshot metadata is kept in compact_images, and compact_run exposes counts only. Screenshots can be listed and exported locally as described below. Automatic expiry, artifact links and screenshot redaction are not implemented. Removing database rows does not remove bundle files. Reimporting with a smaller image limit does not delete previously retained images.
 
 The importer also supports a Jenkins ZIP artifact as described below. It accepts a bounded normalized input of up to 16 MB and uses the existing ingest cache. Validate the mapping and screenshot references against your Serenity version before using real reports.
 
@@ -301,3 +301,21 @@ For the Jenkins regression runner and control server set SERENITY_COMPACT_ZIP=1 
     python bundle_images.py 1 --db .triage.db --bundle-dir .failure-bundles
 
 The command lists pseudonymous identities and content hashes. To export a listed image, pass the run, --identity, --content and --output. The output must be a new file. The content hash is verified before export. Screenshots remain unsanitized, so handle the exported file as sensitive data. Automated expiry and safe shared-file cleanup remain unimplemented.
+
+### Optional screenshot masking and compression
+
+Install `python -m pip install -r requirements-images.txt`. When importing a local outcome directory with screenshots, repeat --mask with rectangles in original, EXIF-oriented pixel coordinates.
+
+    python compact_serenity.py ./report --scope build-42 --batch qa-42 --service cart --max-images 2 --mask 0,0,300,80
+
+All listed rectangles are filled black, then the image is resized to a maximum width of 1280 pixels and saved as JPEG with metadata removed. Screenshots without --mask are still copied as original files. Explicit masks are applied to all copied images and must fit each one. Review each output before sharing. These masks do not detect or guarantee removal of sensitive information elsewhere. This processing option is currently available for local directory imports only. Raw input files remain unchanged.
+
+### Match a local outcome to a Java checkout
+
+    python associate_source.py 1 /path/to/outcome.json /path/to/checkout --db .triage.db
+
+The command checks the outcome-derived signature against the stored failure, extracts Java frames and finds candidate paths locally. Signatures can collide across similar tests or recur in multiple runs. Verify that the original outcome and checkout revision belong to the selected run. No source text is sent to a model or stored.
+
+### Hybrid history lookup
+
+The read-only MCP tool search_hybrid_history(failure, query, limit) reranks eligible historical matches using keywords from sanitized stored fields and the existing concept-vector ranking. It does not index raw reports or source code, and it does not create neural embeddings. A historical failed attempt continues to block recommendations.
