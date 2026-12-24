@@ -111,5 +111,20 @@ def explain_investigation(failure: int) -> str:
             "Respect blocked fixes. Suggest read-only checks only.\n" + json.dumps(data))
 
 
+@mcp.tool()
+def compact_run(run: int, offset: int = 0) -> dict:
+    """List up to 100 compact test outcomes and screenshot counts for one run."""
+    with reader() as db:
+        if not db.execute("SELECT 1 FROM runs WHERE id=?", (run,)).fetchone():
+            return {"status": "unknown_run", "tests": []}
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='compact_results'").fetchone():
+            return {"status": "not_compact", "tests": []}
+        rows = db.execute("""SELECT c.position,c.identity,c.result,c.duration,c.failed_step,
+            (SELECT count(*) FROM compact_images i WHERE i.run=c.run AND i.identity=c.identity)
+            AS screenshot_count FROM compact_results c WHERE c.run=? ORDER BY c.position LIMIT 100 OFFSET ?""",
+            (run, max(0, offset)))
+        return {"status": "available", "tests": [dict(r) for r in rows]}
+
+
 if __name__ == "__main__":
     mcp.run()

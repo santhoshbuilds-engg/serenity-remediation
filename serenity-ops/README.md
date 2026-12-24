@@ -233,3 +233,19 @@ print(result)
 ```
 
 Without an explainer the result contains evidence and a placeholder. To connect a model, pass an `explain` callable that accepts the derived evidence dictionary and returns text. Any configured provider receives those derived fields, including linkable hashes and failure IDs. Review provider and organizational data-handling requirements before connecting one. Model output is a proposal for human review. The graph currently has no checkpointer, automatic retry, approval interrupt or durable resume.
+
+### Compact native Serenity outcome import
+
+Import a local directory of Serenity outcome JSON files. The importer recognizes filenames of 64 hexadecimal characters followed by .json and processes nested testSteps and children. One outcome file represents one test. Point it at an extracted trusted report directory, not an archive.
+
+    python compact_serenity.py /path/to/serenity --scope build-42 --batch qa-42 --service cart --db .triage.db
+
+Compact records retain hashed test identity, status, duration and a hash of the failed step. Existing failure diagnostics retain selected HTTP status, method and recognized diagnostic signals. Names, request and response bodies, raw exception messages and stack traces are not stored. This protects data but prevents source-code localization and arbitrary message analysis. The MCP compact_run tool lists compact records in pages of 100.
+
+By default no screenshots are retained. To keep up to two original PNG or JPEG files per failing test, including the last screenshot before the failed step and the first screenshot on it when available, use
+
+    python compact_serenity.py /path/to/serenity --scope build-42 --batch qa-42 --service cart --max-images 2 --bundle-dir .failure-bundles
+
+These images are copied as-is and may contain sensitive information. They are not sanitized or compressed and must be stored privately. Files above --max-image-bytes (default one million) are skipped. The import caps copied images at 20 MB per run and outcome JSON at 100 MB in total. Bundle filenames are content hashes. Screenshot metadata is kept in compact_images, and compact_run exposes counts only. Image retrieval, automatic expiry, artifact links and screenshot redaction are not implemented. Removing database rows does not remove bundle files. Reimporting with a smaller image limit does not delete previously retained images.
+
+The importer is a local CLI and is not yet integrated into Jenkins collection. It accepts a bounded normalized input of up to 16 MB and uses the existing ingest cache. Validate the mapping and screenshot references against your Serenity version before using real reports.
