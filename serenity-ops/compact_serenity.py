@@ -37,7 +37,7 @@ def refs(step):
     return [x.get("screenshot") if isinstance(x, dict) else x for x in found]
 
 
-def import_directory(db, directory, scope, service, batch, bundle_dir, max_images=0, max_image_bytes=1_000_000):
+def import_directory(db, directory, scope, service, batch, bundle_dir, max_images=0, max_image_bytes=1_000_000, jenkins=False):
     root = Path(directory).resolve(strict=True)
     if not root.is_dir() or not scope.strip() or not service.strip() or not batch.strip():
         raise ValueError("A directory and nonempty scope, service and batch are required")
@@ -111,7 +111,7 @@ def import_directory(db, directory, scope, service, batch, bundle_dir, max_image
     payload = json.dumps(rows, ensure_ascii=False).encode()
     if len(payload) > LIMIT:
         raise ValueError("Normalized data exceeds ingestion limit")
-    run = ingest(db, payload, ".json", scope, batch=batch, service=service)
+    run = ingest(db, payload, ".json", scope, batch=batch, service=service, jenkins=jenkins)
     db.execute("""CREATE TABLE IF NOT EXISTS compact_results(
         run INTEGER, position INTEGER, identity TEXT, result TEXT, duration REAL,
         failed_step TEXT, PRIMARY KEY(run, position))""")

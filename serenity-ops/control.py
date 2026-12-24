@@ -105,7 +105,10 @@ def launch(batch, parallel, threshold, resume):
         api = connection()
         artifact = os.environ["REPORT_ARTIFACT"]
         path(artifact)
-        fingerprint = tag(json.dumps([plan, *api[:2], artifact], sort_keys=True))
+        fingerprint_inputs = [plan, *api[:2], artifact]
+        if os.getenv("SERENITY_COMPACT_ZIP") == "1":
+            fingerprint_inputs.append("compact-zip-v1")
+        fingerprint = tag(json.dumps(fingerprint_inputs, sort_keys=True))
         with database() as db:
             state = load(db, key)
             if not state:

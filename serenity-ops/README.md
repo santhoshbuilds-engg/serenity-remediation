@@ -246,9 +246,9 @@ By default no screenshots are retained. To keep up to two original PNG or JPEG f
 
     python compact_serenity.py /path/to/serenity --scope build-42 --batch qa-42 --service cart --max-images 2 --bundle-dir .failure-bundles
 
-These images are copied as-is and may contain sensitive information. They are not sanitized or compressed and must be stored privately. Files above --max-image-bytes (default one million) are skipped. The import caps copied images at 20 MB per run and outcome JSON at 100 MB in total. Bundle filenames are content hashes. Screenshot metadata is kept in compact_images, and compact_run exposes counts only. Image retrieval, automatic expiry, artifact links and screenshot redaction are not implemented. Removing database rows does not remove bundle files. Reimporting with a smaller image limit does not delete previously retained images.
+These images are copied as-is and may contain sensitive information. They are not sanitized or compressed and must be stored privately. Files above --max-image-bytes (default one million) are skipped. The import caps copied images at 20 MB per run and outcome JSON at 100 MB in total. Bundle filenames are content hashes. Screenshot metadata is kept in compact_images, and compact_run exposes counts only. Screenshots can be listed and exported locally as described below. Automatic expiry, artifact links and screenshot redaction are not implemented. Removing database rows does not remove bundle files. Reimporting with a smaller image limit does not delete previously retained images.
 
-The importer is a local CLI and is not yet integrated into Jenkins collection. It accepts a bounded normalized input of up to 16 MB and uses the existing ingest cache. Validate the mapping and screenshot references against your Serenity version before using real reports.
+The importer also supports a Jenkins ZIP artifact as described below. It accepts a bounded normalized input of up to 16 MB and uses the existing ingest cache. Validate the mapping and screenshot references against your Serenity version before using real reports.
 
 ### Run the synthetic investigation evaluation
 
@@ -285,3 +285,19 @@ Use a stack frame from the original report and an authorized local checkout.
 The command lists matching relative paths, the requested line and whether it exists in each file. Package-path matches appear first, followed by other files with the same name. Inner classes can share their enclosing source file. Generated build directories and symlinks are skipped.
 
 This is filename and package-path matching, not Java parsing or proof of the failing method. Check the Git revision used by the Jenkins build and inspect the source manually. The compact importer deliberately stores hashes instead of raw Java frames, so it cannot automatically supply a frame. This local CLI does not modify files, access Jenkins, invoke an LLM or expose source through MCP. Synthetic tests cover duplicate filenames, out-of-range lines and symlink escape. Real source and Serenity version validation remain necessary.
+
+### Import compact Serenity results from Jenkins
+
+Archive one directory containing the Serenity outcome JSON files and any screenshots as a ZIP in Jenkins. Configure REPORT_ARTIFACT to its archived path. The existing collector accepts artifacts up to 16 MB and validates the completed Jenkins build or queue item.
+
+    python jenkins_import.py --queue-id 101 --timeout 1800 --batch qa-42 --service cart --compact-zip --investigate
+
+Screenshots remain disabled by default. Add --max-images 1 or 2 to keep copies in --bundle-dir. The ZIP must contain exactly one outcome directory. Absolute paths, traversal, symlinks, duplicate entries and oversized entries are rejected. Extraction uses temporary storage which is removed after the import.
+
+For the Jenkins regression runner and control server set SERENITY_COMPACT_ZIP=1 and REPORT_ARTIFACT to the ZIP path. The runner imports compact outcomes and can use their case identities for retry analysis. Its automatic report generation does not collect Kubernetes evidence. Changing ZIP mode while resuming a batch is rejected. The runner currently retains no screenshots.
+
+### Review a retained screenshot locally
+
+    python bundle_images.py 1 --db .triage.db --bundle-dir .failure-bundles
+
+The command lists pseudonymous identities and content hashes. To export a listed image, pass the run, --identity, --content and --output. The output must be a new file. The content hash is verified before export. Screenshots remain unsanitized, so handle the exported file as sensitive data. Automated expiry and safe shared-file cleanup remain unimplemented.

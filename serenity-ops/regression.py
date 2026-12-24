@@ -56,7 +56,10 @@ def cycle(db, plan, api, post=submit):
     batch = tag(plan["batch"])
     features = plan["features"]
     artifact = os.environ["REPORT_ARTIFACT"]
-    fingerprint = tag(json.dumps([plan, base, job, artifact], sort_keys=True))
+    fingerprint_inputs = [plan, base, job, artifact]
+    if os.getenv("SERENITY_COMPACT_ZIP") == "1":
+        fingerprint_inputs.append("compact-zip-v1")
+    fingerprint = tag(json.dumps(fingerprint_inputs, sort_keys=True))
     db.execute("CREATE TABLE IF NOT EXISTS schedules(batch TEXT PRIMARY KEY, plan TEXT, state TEXT)")
     row = db.execute("SELECT plan,state FROM schedules WHERE batch=?", (batch,)).fetchone()
     if row and row["plan"] != fingerprint:
@@ -113,8 +116,13 @@ def cycle(db, plan, api, post=submit):
         run = None
         try:
             raw = fetch(root+"/artifact/"+"/".join(path(artifact)))
-            run = ingest(db, raw, "."+artifact.split(".")[-1].lower(), base+root,
-                         batch=plan["batch"], service=feature, jenkins=True)
+            if os.getenv("SERENITY_COMPACT_ZIP") == "1":
+                from compact_archive import import_archive
+                run = import_archive(db, raw, scope=base+root, batch=plan["batch"], service=feature,
+                                     bundle_dir=os.getenv("TRIAGE_BUNDLES", ".failure-bundles"))["run"]
+            else:
+                run = ingest(db, raw, "."+artifact.split(".")[-1].lower(), base+root,
+                             batch=plan["batch"], service=feature, jenkins=True)
         except MissingResource:
             attempt["artifact_missing"] = True
         try:
