@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "identity-01",
+      "occurred_at": "2026-01-10T10:00:00Z",
+      "input": {"result": "FAILED", "name": "synthetic-identity", "actual": 401, "api_method": "PUT", "response_body": {"message": "unknown account"}},
+      "history": [
+        {"id": "past-01", "occurred_at": "2026-01-01T10:00:00Z", "available_at": "2026-01-03T10:00:00Z", "outcome": "resolved", "action": "review test identity"},
+        {"id": "later-01", "occurred_at": "2026-01-09T10:00:00Z", "available_at": "2026-01-11T10:00:00Z", "outcome": "resolved", "action": "must not be retrieved"}
+      ],
+      "source_context": [{"id": "source-01", "text": "Synthetic test invokes the API then checks its response."}]
+    },
+    {
+      "id": "unknown-01",
+      "occurred_at": "2026-01-10T10:00:00Z",
+      "input": {"result": "FAILED", "name": "synthetic-unknown", "actual": 500},
+      "history": []
+    }
+  ]
+}

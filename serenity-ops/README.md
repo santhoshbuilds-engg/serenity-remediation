@@ -319,3 +319,16 @@ The command checks the outcome-derived signature against the stored failure, ext
 ### Hybrid history lookup
 
 The read-only MCP tool search_hybrid_history(failure, query, limit) reranks eligible historical matches using keywords from sanitized stored fields and the existing concept-vector ranking. It does not index raw reports or source code, and it does not create neural embeddings. A historical failed attempt continues to block recommendations.
+
+### Evaluate model investigations
+
+Use two separate versioned JSON files shaped like examples/evaluation/cases.example and answers.example. Each case has an occurrence timestamp and model-visible input. History entries require both occurred_at and available_at timestamps with timezone. Only entries strictly earlier than the case for both timestamps are included. Add sanitized source_context entries for the source strategy. Keep reviewed diagnoses and notes in the separate answers file. Confirm input fields, source context and history do not contain expected answers or later information.
+
+    python evaluation.py run examples/evaluation/cases.example --strategy baseline --output baseline.json
+    python evaluation.py score baseline.json examples/evaluation/answers.example --output scores.json --html review.html
+
+For a selected provider install requirements-model.txt plus its LangChain provider integration and configure its credentials, then run with --strategy details, history or source and --model provider:model-name. Use the same cases for every strategy. Outputs and HTML are created as private local files and never overwritten. The HTML and model outputs may contain sensitive data. Model input contains the whole case input and selected history/source context. Review and sanitize those fields before choosing an approved endpoint.
+
+Label agreement and unknown counts are indicators for review, not proof of quality. The report includes model responses, evidence IDs, latency and provider-reported token metadata when available. Manually assess evidence, advice, unsafe recommendations and source localization. Estimate cost using the actual provider's pricing separately. Human annotations may be maintained in the answers file and scored again to a new output. The two synthetic examples demonstrate mechanics, not real accuracy.
+
+This evaluation uses curated, timestamped history supplied within each case. It does not reconstruct historical state from the current production database. Existing stored outcomes lack reliable availability timestamps, so backfilling or independently reviewing their dates is required before a historical replay. The input may contain revisions and environment as operator-supplied fields, but the importer does not automatically collect or verify them. Model output JSON format support varies by provider. Failed or invalid responses are recorded as errors.

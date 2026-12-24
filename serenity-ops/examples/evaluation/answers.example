@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "cases": [
+    {"id": "identity-01", "diagnosis": "test_identity", "review_note": "Synthetic identity rejection"},
+    {"id": "unknown-01", "diagnosis": "unknown", "review_note": "Status alone does not identify the cause"}
+  ]
+}
