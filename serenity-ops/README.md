@@ -219,3 +219,17 @@ The server binds to loopback and opens SQLite in read-only mode. It uses TRIAGE_
 The page polls every ten seconds. The selector covers the 30 most recently created schedules and the chart shows 12. Select a bar to inspect the batch. Services use their original suite position. Pass rates and duration are for the latest attempt, with duration change measured against the scheduler's historical first-build median. Unfinished includes paused work and does not prove a controller is running.
 
 The two lower tables cover the entire database. Possible flakes require at least two first-failure to retry-pass transitions per test and execution scope. Missing and ambiguous results are excluded. Resolution rates count finalized operator or Jenkins outcomes, with Jenkins observations counted separately. Recovery alone does not establish the cause.
+
+### Optional LangGraph investigation
+
+Install the optional dependency with `python -m pip install "langgraph>=1.0,<2"`. This first workflow reads a failure and similar historical outcomes from a read-only SQLite snapshot, then prepares a review. It does not launch Jenkins, edit source files or require Kubernetes.
+
+```python
+from investigation_graph import build_graph
+
+graph = build_graph(".triage.db")
+result = graph.invoke({"failure": 1})
+print(result)
+```
+
+Without an explainer the result contains evidence and a placeholder. To connect a model, pass an `explain` callable that accepts the derived evidence dictionary and returns text. Any configured provider receives those derived fields, including linkable hashes and failure IDs. Review provider and organizational data-handling requirements before connecting one. Model output is a proposal for human review. The graph currently has no checkpointer, automatic retry, approval interrupt or durable resume.
