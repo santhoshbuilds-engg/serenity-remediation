@@ -203,3 +203,19 @@ For each current failure with a unique story_class and test_name, the runner che
 Retries remain enabled by default. To suppress a reviewed repeat, obtain the exact signature from list_failures. Pass --skip-signature followed by the 64-character lowercase hex signature to regression.py, repeating the option for each approved signature. For control.py set skip_signatures to a list in the trusted local suite file. Keep this list unchanged on resume.
 
 A retry is skipped only when the report failure count matches JUnit, every failure has a unique case identity and an approved signature, and each signature failed on both attempts in each of the three most recent prior batches. Any observed fail-to-pass transition in the ten-batch window prevents suppression. A skipped retry leaves the gate failed and records the reason in HTML and MCP. A batch without a retry breaks the three-pair streak. Avoid broad approvals and periodically review the list.
+
+### Local regression dashboard
+
+Run from the serenity-ops directory and open http://127.0.0.1:8765 in a browser on the same machine.
+
+    python dashboard.py --demo
+
+The demo uses synthetic in-memory fixtures. For real results stop the demo and run the following with your scheduler database.
+
+    python dashboard.py --db .triage.db
+
+The server binds to loopback and opens SQLite in read-only mode. It uses TRIAGE_DB if --db is omitted. Use --port to select another local port. Keep this unauthenticated viewer local. No Jenkins or Kubernetes credentials are needed.
+
+The page polls every ten seconds. The selector covers the 30 most recently created schedules and the chart shows 12. Select a bar to inspect the batch. Services use their original suite position. Pass rates and duration are for the latest attempt, with duration change measured against the scheduler's historical first-build median. Unfinished includes paused work and does not prove a controller is running.
+
+The two lower tables cover the entire database. Possible flakes require at least two first-failure to retry-pass transitions per test and execution scope. Missing and ambiguous results are excluded. Resolution rates count finalized operator or Jenkins outcomes, with Jenkins observations counted separately. Recovery alone does not establish the cause.
